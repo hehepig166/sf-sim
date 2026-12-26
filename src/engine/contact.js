@@ -25,6 +25,12 @@ export function lastImpact(actions, frame) {
 export function totals(actions, frame) {
   let hits = 0, moves = 0, damage = 0, penalty = 0, rushed = false
   for (const [i,a] of actions.entries()) {
+    if (a.start > frame) break
+    if (a.move.charge) {
+      hits = moves = damage = 0
+      rushed = false
+      continue
+    }
     if (a.contact > frame) break
     if (a.guard || a.outcome === 'whiff') {
       hits = moves = damage = 0

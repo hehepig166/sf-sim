@@ -8,6 +8,7 @@
 | [4. Contact](contact.md) | Both action clocks, counter bonuses, block recovery, chains and damage | Checked against example totals and public observations |
 | [5. Route audit](routes.md) | Combo evidence, recovery skipped, target branches and Drive cancels | Published examples and explicit estimates |
 | [6. Spacing and collision](collision.md) | Hitbox references, jab pushback, cross-ups, Shoryuken and a comparison plan | Original geometry checked against selected examples |
+| [7. Ingrid](ingrid.md) | Clip groups, measured variants, Sun Crests and comparison routes | 38 modeled entries and 35 reference-only entries |
 
 ## One drill, from button to damage
 
@@ -51,6 +52,6 @@ The tests check the consistency of this model. They cannot establish parity with
 | 1 | Which command, button and freeze boundaries match at 60 Hz? | Record input history, cancel indicators and both frame meters at the same game version. Compare the center, both edges and adjacent failures for each drill. Keep successful and failed traces. |
 | 2 | Does a legal cancel actually reach? | Compare the same sequence at several starting ranges and on later active frames. Measure pushback and projectile arrival using visible training markers. |
 | 3 | Which branches need new state? | Measure chains, landing and Drive cancels, then add launch, OD, Denjin and supers one route at a time. Keep resource costs, freeze, movement and scaling as separate observations. |
-| 4 | Which rules transfer to Ingrid? | Start phase two with a zero-stock grounded control. Vary stock and release timing only after reproducing that control. See [Ingrid notes](timing.md#phase-2--ingrid). |
+| 4 | Which Ingrid timings change in the air or with crests? | Compare zero-stock and two-stock casts, then vary the button release tick and jump direction. See [Ingrid notes](ingrid.md). |
 
 No reference game recordings were available during this pass. Where counts disagree, keep the original source and a dated correction. [The training-mode measurement procedure](https://note.com/gigi5308/n/n89289d847ba6?hl=en) gives an independent way to establish the final accepted input. Counting the contact tick or starting immediately after it can shift an edge by one. The current assumption uses `contact + confirm − 1` inclusive with four ticks of pre-contact allowance. A matched trace should decide this before widening any window.

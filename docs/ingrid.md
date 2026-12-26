@@ -1,0 +1,59 @@
+# Ingrid reference notes
+
+## Three dates, three kinds of evidence
+
+- **June 1, 2026** is the generation date printed on [LoweKeyFlexin’s Ingrid gallery](https://lowekeyflexin.github.io/sf6-moves/ingrid/). The page groups 66 clips by input and situation. It gives no game build number or machine-readable rectangle coordinates. The [gallery notes](https://github.com/LoweKeyFlexin/sf6-moves#notes) distinguish the site code from Capcom’s footage. Use the overlays for visual comparison.
+- **October 22, 2026** identifies the [pinned FAT revision](https://github.com/D4RKONION/FAT/blob/a8101eb02d079971ef7e194ac299b6b1bfcfe7c2/src/js/constants/framedata/SF6FrameData.json). The 73 rows under Ingrid’s Classic inputs include alternate characters and different ways to group a move.
+- **December 17, 2026** is the [balance update](https://dood.gg/en/street-fighter-6/patch-notes/). Compare its changes with the [Ingrid frame table](https://dood.gg/en/street-fighter-6/ingrid/frames/). A June clip alone cannot establish the December contact boundaries.
+
+## Matching the gallery to FAT
+
+| Gallery category | Clips | FAT rows | How to match |
+| --- | ---: | ---: | --- |
+| Standing and crouching | 12 | 12 | Match the direction and attack button. |
+| Jumping | 6 | 6 | The gallery shows forward jumps (9). FAT groups jumping normals under 8. Preserve actual jump direction. |
+| Command normals and target combos | 6 | 8 | 6MP and 6HP match directly. The four chains start with 5MP, 4MK, 4HP and jumping HK. FAT gives 4MK and 4HP separate opener rows. |
+| Throws and Drive | 4 | 7 | Two throws, Impact and Parry match. FAT also lists Drive Reversal, Drive Rush and Taunt. |
+| Specials | 29 | 27 | Sun Shot 4, Sun Rise 4, Sun Veil 2 and Vanishing Sun 3 match. Grounded Sun Flare and aerial Solar Burst each have eight clips and seven rows. In each family, zero-crest HP shares MP’s behavior. |
+| Supers and Critical Art | 9 | 4 | Three crest states each for SA1 and SA2 map to one row per super. SA3 hit and block share a row. Critical Art has its own row. |
+| Other forms | 0 | 9 | Three Dark Ingrid rows and six Monoid rows fall outside the gallery. |
+| **Total** | **66** | **73** | Counts describe the references, independent of playable coverage. |
+
+## Grounded checks
+
+Start close, facing right, with no crests or Drive spent. An arrow separates buttons and **xx** marks a special cancel. The values below are published comparison targets. Knockdown advantage is measured in frames.
+
+| Route | Damage | Knockdown | Detail |
+| --- | ---: | ---: | --- |
+| [5LP → 5LP → 5LP xx 236MK](https://dood.gg/en/street-fighter-6/ingrid/Standing%20Light%20Punch/) | 1,470 | +38 | The punches can chain. Replacing the third punch with 5LK requires a link and gives the same total. |
+| [2MP → 5LK xx 236LK](https://dood.gg/en/street-fighter-6/ingrid/Crouching%20Medium%20Punch/) | 1,700 | +36 | 2MP gives +6 on hit. 5LK starts in five frames. |
+| [2MK xx 236MK](https://dood.gg/en/street-fighter-6/ingrid/Crouching%20Medium%20Kick/) | 1,460 | +38 | The special waits through all three active frames of 2MK. |
+
+[5MP → 5MK](https://dood.gg/en/street-fighter-6/ingrid/Standing%20Medium%20Punch/) uses a 17-frame confirmation window. The follow-up is [Pretty Heel Kick](https://dood.gg/en/street-fighter-6/ingrid/Pretty%20Heel%20Kick/), with 12-frame startup and −11 on block. An ordinary standing MK starts in eight frames.
+
+## Version and crest exceptions
+
+The [December changes](https://dood.gg/en/street-fighter-6/patch-notes/) raised 2MK from +1 to +2 on hit, enabling 2MK xx 214MP. Level-one Sun Flare’s active duration rose from six to eight frames. Recovery fell from 21 to 19, keeping the total at 47. The same update extended the jumping HK follow-up window by four frames and changed collision regions for Glowing Touch, Luminous Uppercut and Sun Shot.
+
+[Shoryu](https://shoryu.site/character/ingrid) and the [frame table](https://dood.gg/en/street-fighter-6/ingrid/frames/) distinguish a short 214LP charge from an attack. It grants a crest on frame 47 of 48, or 3,000 Drive units if already at four crests. Holding changes the timing. Grounded 214MP preserves stock. For 214HP, zero, one and two or more crests give 900, 1,100 and 1,350 base damage respectively. The first crest is spent on frame two and the second at first activity. Aerial 214P requires separate timing and a neutral or forward jump.
+
+## What the trainer implements
+
+The **In practice** filter selects 38 of 73 reference entries. Both snapshots use the same original stick-figure poses. The two December timing changes applied here are 2MK and grounded 214MP. The jumping HK window and the patch's collision changes still need measurements.
+
+| Modeled entries | Count | What to test |
+| --- | ---: | --- |
+| Standing, crouching and jumping normals | 18 | Check distance and height, then chain lights until pushback causes a miss. |
+| Command normals | 4 | Use 6MP, 6HP, 4MK and 4HP relative to facing. |
+| Target follow-ups | 3 | Compare 5MP → 5MK, 4MK → 5HP and 4HP → 5HP with ordinary button presses. |
+| Sun Shot | 3 | Compare the unheld light, medium and heavy projectile paths. |
+| Sun Rise | 2 | Compare light and medium kicks at close range and after 2MK. |
+| Sun Flare and Solar Burst | 8 | For each stance, compare charge, medium and heavy with one or two crests. Heavy at zero uses medium's values. |
+
+Eight drills exercise the controls and three target branches. The four grounded routes above have published damage comparisons. Run `node scripts/trace.js 3 2026-12-17 --character=ingrid --boxes` for a per-tick trace of the three-jab route. Frames in the isolated move preview start at 1 and exclude hitstop. The live session starts at 0 and includes hitstop.
+
+The pose sampler places joints each tick. The engine uses those positions and a reach limit to estimate strike rectangles. The preview and practice stage share the geometry functions. The gallery provides visual references. No gallery animations or game collision assets are embedded. The game build, pushback, contact height, launch arcs, exact multi-hit intervals for bursts, and projectile release and pause positions still need independent verification.
+
+Holding grounded light punch through charge frames 23, 85 and 131 extends the charge. The full sequence awards crests on 42, 88, 134 and 182. A short charge instead awards one on 47. Heavy casts spend the first crest on frame 2 and a second at first activity. Replays derive the balance from those events. At four crests the trainer caps the count and omits the extra Drive gain.
+
+For a neutral or forward jump, the trainer accepts the air charge on frames 17–33 and attacking Solar Burst on frames 13–29. The air stall is an estimate. Late inputs without a projectile, held Sun Shot and overlapping projectile actions are outside the model. The remaining 35 reference entries include OD moves, heavy Sun Rise, throws, supers, the jumping target follow-up and alternate forms. The [data notes](../data/ingrid/README.md) explain why the fourth heavy Sun Rise contact remains open.

@@ -3,7 +3,8 @@ import { CommandReader } from './engine/input.js'
 import { FrameClock } from './engine/clock.js'
 import { relative } from './engine/movement.js'
 import { inspect, lastImpact } from './engine/contact.js'
-import { drills, policy } from './drills.js'
+import { characterData, roster } from './characters.js'
+import { bindInspector } from './ui/inspector.js'
 import { icon } from './ui/icons.js'
 import { makeStage } from './ui/stage.js'
 import { notation } from './ui/notation.js'
@@ -27,7 +28,9 @@ for (const el of document.querySelectorAll('.drive')) el.innerHTML = '<span></sp
 const draw = makeStage($('fighters'))
 for (const item of document.querySelectorAll('[data-icon]')) item.outerHTML = icon(item.dataset.icon)
 
-let index, data, session, reader, controls
+let index, data, session, reader, controls, drills, policy
+let initialCrests = 0, disposeInspector
+const characterKey = 'sf-sim.character'
 let choice = 0, free = true, paused = false
 const clock = new FrameClock()
 let audio, sound = false, dir = 5, tick = 0, speed = 1
@@ -69,7 +72,8 @@ function reset() {
 function setup() {
   const drill = drills[choice]
   lastStats = null
-  session = new Session(data.moves, free ? [] : drill.route, policy, $('condition').value, data.movement)
+  session = new Session(data.moves, free ? [] : drill.route, {...policy,initialCrests}, $('condition').value, data.movement)
+  $('crests').hidden = data.character!=='Ingrid'
   $('guided').setAttribute('aria-pressed', !free)
   $('free').setAttribute('aria-pressed', free)
   $('practice').hidden = !free
@@ -169,6 +173,15 @@ function render() {
     $('life').style.width = Math.max(0,100-damage/100)+'%'
   }
   for (const [i,bar] of [...$('drive').children].entries()) bar.classList.toggle('spent',i>=session.drive)
+  if (!$('crests').hidden) {
+    const n = session.crests
+    const label = t('Sun Crests')+' '+n+'/4'
+    if ($('crests').title!==label) {
+      $('crests').title = label
+      $('crests').setAttribute('aria-label',label)
+      $('crests').innerHTML = '<bdi>'+'◆'.repeat(n)+'</bdi>'+'◇'.repeat(4-n)
+    }
+  }
   write('frame','F '+String(frame).padStart(3,'0'))
   if (!free) {
     let pressed = 0
@@ -261,21 +274,54 @@ function changeLanguage(value) {
 function options() {
   openDialog('Training settings',settings(index,data))
   $('language').onchange = e => changeLanguage(e.target.value)
+  $('fighter').onchange = e => changeCharacter(e.target.value)
+  if ($('initial-crests')) {
+    $('initial-crests').value = initialCrests
+    $('initial-crests').onchange = e => {
+      initialCrests = Number(e.target.value)
+      setup()
+      dialog.close()
+    }
+  }
   $('boxes').checked = boxes
   $('boxes').onchange = e => { boxes = e.target.checked }
   $('snapshots').onchange = async e => {
     const select = e.target
-    select.disabled = true
-    $('language').disabled = true
+    loading(true)
     try {
       await loadVersion(select.value)
+      loading(false)
       dialog.close()
     } catch (error) {
-      select.disabled = false
-      $('language').disabled = false
+      loading(false)
       select.value = data.version
       showError(error)
     }
+  }
+}
+
+function loading(busy) {
+  $('character').disabled = busy
+  for (const el of dialog.querySelectorAll('select')) el.disabled = busy
+}
+
+async function changeCharacter(fighter) {
+  loading(true)
+  try {
+    await loadVersion(data.version,fighter)
+    try { localStorage.setItem(characterKey,fighter) } catch {}
+    const url = new URL(location.href)
+    if (url.searchParams.has('character')) {
+      url.searchParams.set('character',fighter)
+      history.replaceState(null,'',url)
+    }
+    if (dialog.open) dialog.close()
+  } catch (error) {
+    $('character').value = data.character.toLowerCase()
+    if ($('fighter')) $('fighter').value = $('character').value
+    showError(error)
+  } finally {
+    loading(false)
   }
 }
 
@@ -308,6 +354,7 @@ function connect() {
     },
     onState(value,buttons,stamp) {
       sync(stamp)
+      if (session.last?.held && !buttons.includes('LP')) session.last.held = false
       if (session.demo && buttons.length) reset()
       if (!session.demo) {
         meter.push(value,buttons,tick)
@@ -317,7 +364,7 @@ function connect() {
       sync(stamp)
       if (button === 'DR' && ![5,6].includes(relative(dir,session.body.facing))) {
         session.notice = {kind:'release'}
-      } else session.press(button === 'DR' ? button : reader.press(button,tick))
+      } else session.press(button === 'DR' ? button : reader.press(button,tick),button==='LP')
       render()
     },
     onCommand(code) {
@@ -333,6 +380,7 @@ function connect() {
       render()
     }
   })
+  $('character').onchange = e => { e.target.blur(); changeCharacter(e.target.value) }
   $('condition').onchange = e => { e.target.blur(); setup() }
   $('guided').onclick = () => { free = false; setup() }
   $('free').onclick = () => { free = true; setup() }
@@ -375,11 +423,18 @@ function connect() {
     labelTool('expand',document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen')
   }
   $('settings').onclick = options
-  $('moves').onclick = () => openDialog('Move list',moveTable(data), true)
+  $('moves').onclick = () => {
+    openDialog('Move list',moveTable(data), true)
+    if (data.reference) disposeInspector = bindInspector(data)
+  }
   $('help').onclick = () => openDialog('Controls',help())
   $('close').onclick = () => dialog.close()
   dialog.onclick = e => { if (e.target === dialog) dialog.close() }
-  dialog.onclose = () => { clock.last = performance.now() }
+  dialog.onclose = () => {
+    disposeInspector?.()
+    disposeInspector = null
+    clock.last = performance.now()
+  }
   document.onvisibilitychange = () => { clock.last = performance.now() }
 }
 
@@ -388,9 +443,15 @@ async function json(url) {
   if (!response.ok) throw new Error(t('Could not read {}',url))
   return response.json()
 }
-async function loadVersion(version) {
+async function loadVersion(version,fighter=data.character.toLowerCase()) {
   if (!index.versions.includes(version)) throw new Error(t('Unlisted data version'))
-  data = await json('./data/ryu/'+version+'.json')
+  if (!roster.includes(fighter)) throw new Error('Unknown character')
+  const next = characterData(await json('./data/'+fighter+'/'+version+'.json'))
+  if (data?.character!==next.character) choice = initialCrests = 0
+  data = next
+  drills = data.drills
+  policy = data.policy
+  $('character').value = fighter
   $('error').hidden = true
   setup()
 }
@@ -400,7 +461,9 @@ function showError(error) {
 }
 try {
   index = await json('./data/index.json')
-  await loadVersion(index.current)
+  let fighter = new URLSearchParams(location.search).get('character')
+  if (!fighter) try { fighter = localStorage.getItem(characterKey) } catch {}
+  await loadVersion(index.current,roster.includes(fighter) ? fighter : 'ryu')
   connect()
   requestAnimationFrame(loop)
 } catch (error) { showError(error) }

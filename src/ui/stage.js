@@ -1,3 +1,4 @@
+import { shotBox } from '../engine/sun-shot.js'
 import { lastImpact } from '../engine/contact.js'
 import { attackFrame, hurtboxes, movingHurtboxes, pushbox, overlaps } from '../engine/geometry.js'
 import { actionTick } from '../engine/track.js'
@@ -53,7 +54,7 @@ export function cameraFor(width,height,p) {
   return {scale,center:width/2-camera*scale,floor:height*.85}
 }
 
-function outline(ctx,rect,color) {
+export function outline(ctx,rect,color) {
   ctx.strokeStyle = color
   ctx.fillStyle = color+'20'
   ctx.lineWidth = 1.6
@@ -97,7 +98,8 @@ export function makeStage(canvas) {
     const hit = impact?.action, event = impact?.event
     const struck = defenderPhase(hit,frame) !== 'idle'
     const age = struck ? frame-event.frame-event.stop : 0
-    const reaction = struck ? (hit.knockdown ? clamp(age/Math.max(1,event.until-event.frame-event.stop))
+    const down = struck && hit.knockdown && event === hit.events.at(-1)
+    const reaction = struck ? (down ? clamp(age/Math.max(1,event.until-event.frame-event.stop))
       : .4+.6*ease((frame-event.until+6)/6)) : 0
     const {scale,center,floor} = cameraFor(width,height,p)
     ctx.setTransform(ratio,0,0,ratio,0,0)
@@ -106,7 +108,7 @@ export function makeStage(canvas) {
     ctx.translate(center,floor)
     ctx.scale(scale,scale)
     const shape = a ? attackFrame(p,a.id,a.move,actionTick(a,poseFrame),progress)
-      : {actor:{x:p.x,y:-p.y,facing:p.facing,pose:p.pose,direction:p.heading,progress,crouch:p.crouch},attacks:[]}
+      : {actor:{x:p.x,y:-p.y,character:p.character,facing:p.facing,pose:p.pose,direction:p.heading,progress,crouch:p.crouch},attacks:[]}
     const player = shape.actor
     if (a?.transition && frame < a.release && a.transition!=='rush') {
       const prev = actions[actions.indexOf(a)-1]
@@ -122,15 +124,28 @@ export function makeStage(canvas) {
       }
     }
     if (a?.move.airborne && p.pose==='land') player.landingProgress = p.progress
-    const launch = struck && hit.knockdown && hit.move.airborneFrames
-    const u = launch ? clamp(age/(hit.move.airborneFrames[1]-hit.move.startup+6)) : 0
+    const lift = down && (hit.move.airborneFrames ?? hit.move.riseFrames)
+    const u = lift ? clamp(age/(lift[1]-lift[0]+8)) : 0
     const foe = {x:p.foe,y:-4*u*(1-u)*135,facing:-(Math.sign(p.foe-p.x) || p.facing),
-      pose:struck ? (hit.guard ? 'block' : hit.knockdown ? 'knockdown' : 'hit') : 'idle', progress:reaction}
+      pose:struck ? (hit.guard ? 'block' : down ? 'knockdown' : 'hit') : 'idle', progress:reaction}
     shadow(ctx,player.x,112+player.y*.21)
     shadow(ctx,p.foe,112+foe.y*.21)
     drawFighter(ctx,{...foe,time:time+.53,color:'#c43d22'})
     drawFighter(ctx,{...player,time,color:'#222320'})
-    if (a?.move.projectile && frame >= a.release && frame <= a.contact+4) {
+    if (p.character==='ingrid') {
+      for (const shot of actions) {
+        if (!shot.shotRoot || (shot.outcome!=='whiff' && frame>shot.contact+4)) continue
+        const elapsed = (shot.outcome==='whiff' ? frame : Math.min(frame,shot.contact))-shot.release
+        const rect = shotBox(shot.shotRoot,shot.id,elapsed)
+        if (!rect) continue
+        ctx.beginPath()
+        ctx.arc(rect.left+17,rect.top+17,17,0,2*Math.PI)
+        ctx.fillStyle='#232420'
+        ctx.fill()
+        if (boxes) outline(ctx,rect,frame>=shot.contact && shot.outcome!=='whiff' ? '#ea8600' : '#d51e42')
+      }
+    }
+    if (a?.move.projectile && !a.move.sunShot && frame >= a.release && frame <= a.contact+4) {
       const {x} = player
       const t = clamp((frame-a.release+1)/(a.contact-a.release+1))
       const cx = x+(p.foe-x-46*p.facing)*t+152*p.facing*(1-t)
@@ -139,7 +154,17 @@ export function makeStage(canvas) {
       ctx.arc(cx,-131,17*(1-ease((frame-a.contact)/5)),0,2*Math.PI)
       ctx.fill()
     }
-    if (boxes) drawBoxes(ctx,p,player,shape.attacks,foe,struck && hit===a && age<=0)
+    if (a?.move.burst && shape.attacks.length) {
+      const rect = shape.attacks[0]
+      ctx.beginPath()
+      ctx.ellipse((rect.left+rect.right)/2,(rect.top+rect.bottom)/2,(rect.right-rect.left)/2,(rect.bottom-rect.top)*.43,0,0,2*Math.PI)
+      ctx.fillStyle = '#26282424'
+      ctx.fill()
+      ctx.lineWidth = 4
+      ctx.strokeStyle = '#232420'
+      ctx.stroke()
+    }
+    if (boxes) drawBoxes(ctx,p,player,a?.move.sunShot ? [] : shape.attacks,foe,struck && hit===a && age<=0)
     // At very wide separation on a narrow display, keep the player visible.
     const screenX = center+p.foe*scale
     if (screenX < 0 || screenX > width) {

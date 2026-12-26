@@ -1,10 +1,12 @@
 import { notation, attackIcon } from './notation.js'
+import { inspectorMarkup } from './inspector.js'
 import { icon } from './icons.js'
 import { language, t } from './i18n.js'
 
 export const signed = value => value == null ? t('KD') : value > 0 ? '+' + value : String(value)
 
 export function moveTable(data) {
+  if (data.reference) return inspectorMarkup(data)
   const cn = language === 'zh-CN'
   const rows = Object.entries(data.moves).map(([id,m]) => {
     const advantage = key => m.airborne ? m[key+'Range'].map(signed).join('…') : signed(m[key])
@@ -74,11 +76,16 @@ export function settings(index, data) {
       <option lang="en" value="en"${cn ? '' : ' selected'}>English</option>
       <option lang="zh-CN" value="zh-CN"${cn ? ' selected' : ''}>简体中文</option>
     </select></label>
+    <label>${t('Character')}<select id="fighter">
+      <option value="ryu"${data.character==='Ryu'?' selected':''}>${t('Ryu')}</option>
+      <option value="ingrid"${data.character==='Ingrid'?' selected':''}>${t('Ingrid')}</option>
+    </select></label>
+    ${data.character==='Ingrid' ? '<label>'+t('Starting crests')+'<select id="initial-crests">'+[0,1,2,3,4].map(n=>'<option>'+n+'</option>').join('')+'</select></label>':''}
     <label>${t('Frame data')}
     <select id="snapshots">${index.versions.map(v =>
       '<option '+(data.version === v ? 'selected' : '')+'>'+v+'</option>').join('')}</select></label>
     <label>${t('Show practice boxes (B)')}<input type="checkbox" id="boxes"></label>
     <p>${cn ? '红色表示攻击判定框，蓝色表示受击框，灰色表示碰撞框，橙色表示发生接触。判定框为火柴人模型的估算值。' : 'Red shows melee attacks, blue shows vulnerable areas and gray shows body spacing. Orange marks contact. These are estimates for the stick figures.'}</p>
-    <p>${cn ? '切换帧数数据版本会重置当前练习。十二月版本调整了站立重拳和站立重脚被防时的帧数。' : 'Changing the snapshot restarts this drill. The December update changes standing heavy punch and kick on block.'}</p>
+    <p>${data.character==='Ingrid' ? t('Changing character, crests or frame data resets practice.') : cn ? '切换帧数数据版本会重置当前练习。十二月版本调整了站立重拳和站立重脚被防时的帧数。' : 'Changing the snapshot restarts this drill. The December update changes standing heavy punch and kick on block.'}</p>
     <p>${cn ? `正常速度为每秒 60 帧。暂停后，点按下方工具栏的 ${icon('step')} 可前进一帧。` : `Timing runs at 60 frames per second at full speed. Use ${icon('step')} in the stage toolbar to step through a paused attempt.`}</p>`
 }

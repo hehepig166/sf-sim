@@ -5,6 +5,32 @@ export function setLanguage(value) {
 }
 
 const zh = {
+  INGRID:'英格丽德', Ingrid:'英格丽德', Character:'角色', 'Change character':'切换角色',
+  'Sun Crests':'太阳纹章', 'Starting crests':'初始太阳纹章', charge:'蓄力',
+  'Changing character, crests or frame data resets practice.':'切换角色、初始纹章或帧数数据版本会重置练习。',
+  'Low kick into Sun Rise':'下中脚接日升踢', 'Light kick link':'目押接轻脚',
+  'Three jabs into Sun Rise':'三轻拳接日升踢', 'Light chain into a link':'轻拳连打接目押',
+  'Sun Flare cancel':'太阳耀斑取消', 'Pretty Heel Kick':'俏丽踵击', 'Glowing Touch':'闪光触击',
+  'Luminous Uppercut':'辉光上勾拳', 'Sun Bright':'日光闪耀', 'Halo Flight':'光环飞跃',
+  'Glowing Touch 1':'闪光触击 · 第一击','Glowing Touch 2':'闪光触击 · 第二击',
+  'Luminous Uppercut 1':'辉光上勾拳 · 第一击','Luminous Uppercut 2':'辉光上勾拳 · 第二击',
+  'Satellite Leap':'卫星跳跃','Strange Knuckle':'奇异拳','Gravity Drop':'重力坠击',
+  'Drive Impact: Twinkle Kick':'斗气迸放 · 闪耀踢','Drive Reversal: Odd Flight':'斗气反击 · 奇异飞行',
+  'Drive Parry':'斗气格挡', Taunt:'挑衅', 'Sun Veil':'日光帷幕','OD Sun Veil':'OD 日光帷幕',
+  'Vanishing Sun (forward)':'瞬移 · 前','Vanishing Sun (air)':'瞬移 · 空中','Vanishing Sun (backward)':'瞬移 · 后',
+  'Shining Sun':'耀日','Order of the Sun':'太阳敕令','Cosmic Ray':'宇宙射线','Cosmic Ray (Critical Art)':'宇宙射线（CA）',
+  'Sunburst Beam':'日爆光束','Sunburst Blow':'日爆冲击','Sun Octopus':'太阳章鱼',
+  'Monoid Low Dive':'莫诺伊德 · 俯冲','Monoid Overhead Hammer':'莫诺伊德 · 锤击',
+  'Monoid Star Thrust':'莫诺伊德 · 星突','Monoid Beam':'莫诺伊德 · 光束',
+  'Monoid Aerial Strike':'莫诺伊德 · 空中攻击','Monoid Super':'莫诺伊德 · 超必杀',
+  Normals:'普通技', 'Command normals':'特殊技', 'Target combos':'派生连击', Throws:'投技',
+  Drive:'斗气', Specials:'必杀技', 'Super Arts':'超必杀技', Monoid:'莫诺伊德',
+  'All moves':'全部招式', 'In practice':'可练习', 'Data only':'仅供查阅', 'Search moves or inputs':'搜索招式或指令',
+  'No matching moves':'未找到招式', 'Move category':'招式分类', 'Clip gallery':'原始动画参考',
+  'Estimated boxes':'判定框估算', Attack:'攻击框', Hurt:'受击框', Body:'碰撞框', 'Move frame':'招式帧数',
+  'Frame details':'详细帧数', 'Previous frame':'上一帧', 'Next frame':'下一帧', Play:'播放',
+  Move:'招式', Input:'指令', Hit:'命中', Damage:'伤害', Total:'总帧数', Range:'距离', Confirm:'确认', Cancels:'取消',
+  'Solar Burst · Neutral or forward jump, F{}':'空中耀斑 · 原地跳或前跳，第 {} 帧', 'Any punch':'任意拳', 'Any kick':'任意脚',
   'SF Sim · Combo Trainer':'SF Sim · 连招训练',
   'Training mode':'训练模式', 'Free practice':'自由练习', 'Combo drills':'连招训练',
   'Move list':'出招表', Controls:'操作说明', 'Training settings':'训练设置',
@@ -67,6 +93,14 @@ for (const weight of ['Light','Medium','Heavy']) {
   zh[weight+' Hadoken'] = zh[weight]+'波动拳'
   zh[weight+' Shoryuken'] = zh[weight]+'升龙拳'
 }
+for (const [name,cn] of [['Sun Shot','太阳弹'],['Sun Flare','太阳耀斑'],['Solar Burst','空中耀斑'],['Sun Rise','日升踢']]) {
+  for (const strength of ['LP','MP','HP','LK','MK','HK','OD']) {
+    const prefix = {L:'轻',M:'中',H:'重',O:'OD '}[strength[0]]
+    const key = strength+' '+name
+    zh[key] = prefix+cn
+    for (const n of [1,2]) zh[key+' ('+n+' stock)'] = zh[key]+'（'+n+' 枚纹章）'
+  }
+}
 zh['Light Tatsumaki'] = '轻龙卷旋风脚'
 
 export function t(english, value) {
@@ -98,6 +132,7 @@ export function pageTranslator(root) {
 }
 
 const messages = {
+  airWindow:'Solar Burst · Neutral or forward jump, F{}',
   driveEmpty:'Drive empty · Reset to refill', noCancel:'No Drive cancel here',
   release:'Drive cancel · Release down or back', whiff:'Whiff · Out of range',
   unsupported:'{} is outside this move set', recovering:'Recovering · {}f left at press',

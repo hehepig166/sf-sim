@@ -36,7 +36,10 @@ export class CommandReader {
     const dir = this.changes.at(-1)?.dir ?? 5
     const punch = button[1] === 'P'
     let motion
-    if (punch && uppercuts.some(pattern => this.matches(pattern,frame,true))) motion = '623'
+    if (this.policy.motions) {
+      const match = this.policy.motions.find(m => m.endsWith(button[1]) && this.matches(m.slice(0,-1),frame,false))
+      motion = match?.slice(0,-1)
+    } else if (punch && uppercuts.some(pattern => this.matches(pattern,frame,true))) motion = '623'
     else if (this.matches(punch ? '236' : '214',frame,false)) motion = punch ? '236' : '214'
     if (!motion && this.policy.commandNormals.includes(String(dir)+button)) return String(dir)+button
     if (!motion) return (dir < 4 ? '2' : '5') + button

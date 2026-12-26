@@ -25,6 +25,7 @@ function uppercutProgress(move,t) {
 }
 
 export function progressAt(move,t) {
+  if (move.charge) return Math.min(1,t/move.total)
   const {startup,active,hits} = move
   if (t<startup) return .4*t/startup
   if (move.airborneFrames) return uppercutProgress(move,t)
@@ -41,6 +42,14 @@ export function progressAt(move,t) {
 }
 
 // Original arc heights and travel, separate from the published timing.
+// Sun Rise travels before the second kick.
+export function riseOffset(id,move,t) {
+  if (move.airborneFrames) return uppercutOffset(id,move,t)
+  const [lift,last] = move.riseFrames
+  const u = Math.max(0,Math.min(1,(t-lift+1)/(last-lift+2)))
+  const lead = lift===move.startup ? 0 : Math.max(0,Math.min(1,(t-move.startup)/(lift-move.startup)))
+  return {x:lead*lead*(3-2*lead)*216+34*u*(2-u),y:4*u*(1-u)*(id==='236LK' ? 122 : 146)}
+}
 const arcs = { '623LP':[95,30], '623MP':[129,45], '623HP':[148,60] }
 export function uppercutOffset(id,move,t) {
   const [height,travel] = arcs[id]

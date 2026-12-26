@@ -1,14 +1,9 @@
+import { ease, interpolate, sequence, target } from './rig.js'
+import * as ingrid from './ingrid.js'
+
 // Local coordinates face right. The ground is y = 0. Timing belongs to the
 // trainer, so sampling a paused frame needs no renderer state or wall clock.
-const mix = (a, b, t) => a + (b - a) * t
-const ease = t => t * t * (3 - 2 * t)
 const snapBack = t => 1 - (1 - t) ** 2
-
-// The targets are hip, horizontal lean, fists, ankles and shoulder rotation.
-// An optional final ankle coordinate tilts the foot in radians.
-function target(hip, lean, frontFist, rearFist, frontAnkle, rearAnkle, turn = 16) {
-  return { hip, lean, frontFist, rearFist, frontAnkle, rearAnkle, turn }
-}
 
 const punches = {
   '5LP': target([4,-111], 25, [156,-179], [32,-153], [68,-9], [-81,-13,.32]),
@@ -116,24 +111,9 @@ function keyframes(pose, ready) {
   return [ready, ready]
 }
 
-function interpolate(a, b, t) {
-  const state = {}
-  for (const key in a) {
-    if (Array.isArray(a[key])) {
-      state[key] = [mix(a[key][0], b[key][0], t), mix(a[key][1], b[key][1], t)]
-      if (a[key].length > 2 || b[key].length > 2) {
-        state[key].push(mix(a[key][2] ?? 0, b[key][2] ?? 0, t))
-      }
-    } else {
-      state[key] = mix(a[key], b[key], t)
-    }
-  }
-  return state
-}
-
 // Advance 64 local units per cycle. While one foot swings, the other travels
 // at exactly the opposite velocity to the body and stays planted in the world.
-function walk(t, direction) {
+function walk(t, direction, narrow = false) {
   // Start at the wide stance, so the first step picks up directly from guard.
   const phase = (t + .5) % 1
   const u = (phase * 2) % 1
@@ -144,6 +124,12 @@ function walk(t, direction) {
   const advance = sign * 32 * (ease(u) - .5)
   const support = sign * 32 * (.5 - u)
   const y = 4 * lift - 2
+  if (narrow) return target(
+    [-4 + 2 * sign, -116 + y], 4 + 5 * sign,
+    [87 + 6 * (lead ? lift : -lift), -167 + y], [-9, -137 - y],
+    [30 + (lead ? advance : support), -9 - (lead ? 12 * lift : 0)],
+    [-43 + (lead ? support : advance), -9 - (lead ? 0 : 13 * lift)]
+  )
   return target(
     [-5 + 3 * sign, -109 + y], 12 + 5 * sign,
     [61 + 5 * (lead ? lift : -lift), -181 + y], [24, -158 - y],
@@ -159,16 +145,6 @@ const flat = target([0,-18], -66, [23,-16], [-13,-14], [130,-10,-1.1], [74,-10,-
 function airborne(direction) {
   return target([0,-111], 11 + direction * 13, [72,-195], [17,-153],
     [48 + direction * 8,-76,1], [-49,-51 + direction * 12,1.1])
-}
-
-function sequence(t, stops) {
-  for (let i = 1; i < stops.length; i++) {
-    const [at, current] = stops[i]
-    if (t > at) continue
-    const [prev, last] = stops[i-1]
-    return interpolate(last, current, ease((t - prev) / (at - prev)))
-  }
-  return stops.at(-1)[1]
 }
 
 // Local joint targets only. The stage lifts and moves the whole skeleton.
@@ -250,23 +226,30 @@ function toe([x,y,angle=0]) {
 }
 
 export function samplePose({ pose = 'idle', time = 0, progress = 0, crouch = false,
-  direction = 0, landingProgress, previous, blend = 1 } = {}) {
+  direction = 0, landingProgress, previous, blend = 1,
+  character, move, moveTick, airborne: airMove, target: followUp } = {}) {
+  const isIngrid = character === 'ingrid'
   const low = /^2[LMH][PK]$/.test(pose) || (crouch && ['idle','block','hit'].includes(pose))
   const bob = Math.sin(time * 5)
   const sway = 2 * Math.cos(time * 5)
-  const guard = low
+  const guard = isIngrid ? ingrid.guard(low, pose === 'idle' ? time : 0) : low
     ? target([-12+sway,-66+bob], 29, [62,-133+2*bob], [28,-110+bob], [46,-9], [-90,-22,.84])
     : target([-6+sway,-111+3*bob], 13, [61,-187+4*bob], [23,-156+2*bob], [45,-9], [-82,-9])
-  const inAir = Object.hasOwn(aerial, pose)
+  const inAir = Object.hasOwn(aerial, pose) || (isIngrid && airMove)
   const heading = Math.sign(direction)
-  let p = motion(pose, progress, inAir ? airborne(heading) : guard, heading)
+  let p
+  if (isIngrid && pose === 'walk') p = walk(progress, heading, true)
+  else if (isIngrid && !['hit','block','knockdown'].includes(pose)) {
+    p = ingrid.sample(pose, progress, guard, heading, {move,moveTick,inAir,followUp})
+  } else p = motion(pose, progress, inAir ? airborne(heading) : guard, heading)
   // Only present during landing recovery. Catch the trailing leg first,
   // keeping some of the attack silhouette until the hips absorb the impact.
   if (inAir && landingProgress != null) {
-    const catchStep = interpolate(p, planted, .4)
+    const landing = isIngrid ? ingrid.planted : planted
+    const catchStep = interpolate(p, landing, .4)
     catchStep.hip = [9,-96]
-    catchStep.rearAnkle = planted.rearAnkle
-    p = sequence(landingProgress, [[0,catchStep], [.37,cushion], [1,guard]])
+    catchStep.rearAnkle = landing.rearAnkle
+    p = sequence(landingProgress, [[0,catchStep], [.37,isIngrid ? ingrid.cushion : cushion], [1,guard]])
   }
   // A cancel can begin in a low or fully extended stance. Blend only the
   // startup, before the first active tick fixes the strike position.
@@ -281,7 +264,7 @@ export function samplePose({ pose = 'idle', time = 0, progress = 0, crouch = fal
   const rearPunch = pose === '6HP' || pose === '8MP' ? p.rearFist[0] > p.frontFist[0]
     : pose.startsWith('623') || (pose.length === 3 && pose.endsWith('HP'))
   // The overhead rotates its elbow over the shoulder at full extension.
-  const overhand = pose === '6MP' && progress >= .125 && progress < .6
+  const overhand = !isIngrid && pose === '6MP' && progress >= .125 && progress < .6
   const contact = pose.endsWith('K') ? frontToe : rearPunch ? p.rearFist : p.frontFist
   return {
     ...p, head, collar: [cx,cy], frontShoulder, rearShoulder, frontToe, rearToe, contact,

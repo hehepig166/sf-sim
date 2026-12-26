@@ -1,0 +1,89 @@
+// Crest count is derived from action ticks so seeking a replay is reversible.
+// Frame numbers follow the pinned FAT charge notes, inclusive from 1.
+const holdToExtend = [23,85,131]
+const finalGain = [47,93,139,182]
+const earlyGain = [42,88,134]
+
+export function crestBalance(actions,frame,initial) {
+  let count = initial
+  for (const a of actions) {
+    if (a.start>frame) break
+    const tick = frame-a.start+1
+    if (a.levels) {
+      for (let i=0;i<a.levels;i++) {
+        if (tick >= (i+1<a.levels ? earlyGain[i] : finalGain[i])) count = Math.min(4,count+1)
+      }
+    }
+    if (a.move.cost && tick>=2) count--
+    if (a.move.cost===2 && tick>=a.move.startup) count--
+  }
+  return Math.max(0,Math.min(4,count))
+}
+
+export function charge(id,move,start,press,crests,held) {
+  const end = start+move.total
+  return {id,move,start,press,levels:1,held,limit:Math.max(1,4-crests),
+    end,recovery:end-1,release:end,contact:Infinity,events:[],
+    defenderEnd:0,outcome:'charge',advantage:null}
+}
+
+export function extendCharge(a,frame) {
+  if (a?.held && a.levels<a.limit && frame-a.start+1===holdToExtend[a.levels-1]) {
+    a.levels++
+    a.end+=46
+    a.release=a.end
+    a.recovery=a.end-1
+  }
+}
+
+// Only the overall active span and per-hit properties are published for
+// these bursts. Spread the contact opportunities over the span as a model.
+function flare(row,cost,airborne=false) {
+  const {startup,active,total,recovery,block} = row
+  const parts = typeof row.damage==='number' ? [row.damage] : String(row.damage)
+    .match(/\((.+)\)/)[1].split('*').flatMap(term=>{
+      const [damage,n=1] = term.split('x').map(Number)
+      return Array(n).fill(damage)
+    })
+  const stops = String(row.hitstop).split('*').map(Number)
+  const range = [1.76,2.06,2.34][cost]
+  const move = {
+    name:row.name,burst:true,cost,range,startup,active,recovery,total,block,
+    knockdown:parseInt(String(row.hit).split('+')[1]),hit:null,starterPenalty:30,
+    damage:parts.reduce((a,b)=>a+b),hitstop:stops[0]
+  }
+  if (airborne) {
+    const [,forward,neutral] = /^(\d+)\((\d+)\)/.exec(row.recovery)
+    Object.assign(move,{airborne,hover:8,landingRecovery:+forward,neutralRecovery:+neutral,
+      blockstun:parseInt(row.blockstun),recovery:null,starterPenalty:cost===2 ? 30 : 20})
+  }
+  if (cost) {
+    move.hits=parts.map((damage,i) => {
+      const from = Math.floor(i*active/parts.length)
+      return {startup:startup+from,active:Math.floor((i+1)*active/parts.length)-from,
+        hitstop:stops[i],damage,blockstun:parseInt(String(row.blockstun).split('*')[i])}
+    })
+  }
+  return move
+}
+
+export function sunFlareMoves(reference) {
+  const row = id => reference.find(m=>m.id===id)
+  const medium = flare(row('214MP'),0)
+  const air = flare(row('214MP (air)'),0,true)
+  const heavy = {...medium,name:'HP Sun Flare',variants:[
+    flare(row('214HP (1 stock)'),1),flare(row('214HP (2 stock)'),2)
+  ]}
+  const build = {name:row('214LP').name,charge:true,total:48,startup:48,active:0,recovery:1,damage:0}
+  return {
+    '214LP':{...build,air:{...build,airborne:true,hover:13,name:row('214LP (air)').name}},
+    '214MP':{...medium,air},
+    '214HP':{...heavy,air:{...air,name:'HP Solar Burst',variants:[
+      flare(row('214HP (air 1 stock)'),1,true),flare(row('214HP (air 2 stock)'),2,true)
+    ]}}
+  }
+}
+
+export function withCrests(move,count) {
+  return move.variants?.[Math.min(count,2)-1] ?? move
+}

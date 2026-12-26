@@ -20,6 +20,7 @@ export function flight(id, gap) {
 export class Movement {
   constructor(rates) {
     this.rates = rates
+    this.character = rates.character
     this.dir = 5
     this.x = -stage.spawn/2
     this.foe = stage.spawn/2
@@ -108,7 +109,9 @@ export class Movement {
     const dx = horizontal(dir)
     this.pose = 'idle'
     this.progress = 0
-    if (this.jump && ++this.jump.age >= jumpPrep+jumpAir+jumpLanding) this.jump = null
+    // Solar Burst briefly stalls the jump. These extra ticks are estimates.
+    if (this.jump?.hover>0) this.jump.hover--
+    else if (this.jump && ++this.jump.age >= jumpPrep+jumpAir+jumpLanding) this.jump = null
     if (this.dash && this.dash.age >= this.dash.length) this.dash = null
     if (!this.locked && !locked && dir >= 7) {
       this.heading = this.facing*dx
@@ -157,11 +160,11 @@ export class Movement {
   }
 
   get toLand() {
-    return this.jump ? this.rates.jumpPrep+this.rates.jumpAir-this.jump.age : null
+    return this.jump ? this.rates.jumpPrep+this.rates.jumpAir-this.jump.age+(this.jump.hover ?? 0) : null
   }
 
   snapshot() {
     const {x,y,foe,pose,heading,progress,facing,crouch,toLand} = this
-    return {x,y,foe,pose,heading,progress,facing,crouch,toLand}
+    return {x,y,foe,pose,heading,progress,facing,crouch,toLand,character:this.character}
   }
 }

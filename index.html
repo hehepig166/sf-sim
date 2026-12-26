@@ -30,7 +30,15 @@
       <canvas id="fighters" role="img" aria-label="Two stick figures on a training grid"></canvas>
       <div class="hud">
         <div class="player">
-          <div class="name" data-i18n><b>P1</b>RYU</div>
+          <div class="name"><b>P1</b>
+            <label class="fighter">
+              <select id="character" aria-label="Character" title="Change character">
+                <option data-i18n value="ryu">RYU</option>
+                <option data-i18n value="ingrid">INGRID</option>
+              </select><i data-icon="down"></i>
+            </label>
+            <span id="crests" hidden role="img"></span>
+          </div>
           <div class="health"><div></div></div>
           <div class="drive" id="drive" aria-label="Drive available"></div>
         </div>

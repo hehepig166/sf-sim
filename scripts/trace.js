@@ -4,15 +4,18 @@ import { inspect, lastImpact } from '../src/engine/contact.js'
 import { actionTick } from '../src/engine/track.js'
 import { attackFrame } from '../src/engine/geometry.js'
 import { Session } from '../src/engine/session.js'
-import { drills, policy } from '../src/drills.js'
+import { characterData, roster } from '../src/characters.js'
 
 const read = file => JSON.parse(readFileSync(new URL('../data/'+file+'.json',import.meta.url)))
 const index = read('index')
-const [number='1',version=index.current,option] = process.argv.slice(2)
-if (!drills[number-1] || !index.versions.includes(version) || (option && option!=='--boxes')) {
-  throw new Error('Use node scripts/trace.js <drill 1–'+drills.length+'> <published date> [--boxes]')
-}
-const data = read('ryu/'+version)
+const [number='1',version=index.current,...flags] = process.argv.slice(2)
+const character = flags.find(f=>f.startsWith('--character='))?.slice(12) ?? 'ryu'
+const usage = 'Use node scripts/trace.js <drill> <published date> [--character=ryu|ingrid] [--boxes]'
+if (!roster.includes(character) || !index.versions.includes(version) ||
+    flags.some(f=>f!=='--boxes' && f!=='--character='+character)) throw new Error(usage)
+const data = characterData(read(character+'/'+version))
+const {drills,policy} = data
+if (!drills[number-1]) throw new Error(usage)
 const s = new Session(data.moves,drills[number-1].route,policy,'hit',data.movement)
 const last = s.example.at(-1)
 for (let frame=0; frame<=Math.max(last.end,last.defenderEnd); frame++) {
@@ -26,8 +29,8 @@ for (let frame=0; frame<=Math.max(last.end,last.defenderEnd); frame++) {
   const {x,y,foe,facing} = s.position
   const a = row.move && s.actions.findLast(action => action.start <= frame)
   const tick = a ? actionTick(a,frame) : undefined
-  const shape = a && option==='--boxes' ? attackFrame(s.position,a.id,a.move,tick) : null
+  const shape = a && flags.includes('--boxes') ? attackFrame(s.position,a.id,a.move,tick) : null
   const boxes = shape ? {height:-shape.actor.y,attacks:shape.attacks} : undefined
-  console.log(JSON.stringify({ version, drill:Number(number), ...row, tick, press, contact, transition, x,y,foe,facing,boxes }))
+  console.log(JSON.stringify({ character, version, drill:Number(number), ...row, tick, press, contact, transition, x,y,foe,facing,boxes }))
 }
 if (s.result?.kind !== 'success') throw new Error('Drill failed')

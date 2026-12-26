@@ -1,6 +1,6 @@
 # SF Sim
 
-A browser practice tool for Ryu's Classic inputs. It uses two original stick figures and a plain grid. Timing runs at 60 ticks per second, independently of rendering. No installation, account or runtime network requests to external services are required.
+A browser practice tool for Ryu and Ingrid using Classic inputs. It uses two original stick figures and a plain grid. Timing runs at 60 ticks per second, independently of rendering. No installation, account or runtime network requests to external services are required.
 
 ## Run locally
 
@@ -15,15 +15,18 @@ Run the tests or print a frame-by-frame trace in a second terminal.
 ```sh
 node --test
 node scripts/trace.js 1 2026-12-17
+node scripts/trace.js 3 2026-12-17 --character=ingrid --boxes
 ```
 
 ## Practice
 
 Open **Training settings** (⚙) and select **Language / 语言 → 简体中文** to switch to Simplified Chinese. English is the default. Changing the language keeps your current practice session and saves your preference in this browser.
 
+Choose a character from the **P1** name or open [Ingrid practice](http://127.0.0.1:4173/?character=ingrid) directly. Each character has eight combo drills. Changing character, starting crests or data version resets the current attempt.
+
 Free practice opens on the stage. Use **WASD** or the arrows to walk, crouch and jump. Double-tap left or right to dash. **U I O** are the three punches and **J K L** are the kicks, light to heavy. **R** resets position and Drive. Press **H** for input history, **F** for the frame meter and **P** for the touch pad. The app remembers those three display choices locally.
 
-For the first combo, select **Combo drills → Low kick cancel**. At the starting distance, hold **S** and tap **K**. As the kick connects, add **D**, release **S** and tap **O**. A successful early cancel skips 21 ticks of the original attack and scores 1,060 damage in the model. Press **Demo** to see the timing. Pause with **Space**, step with **.**, or drag the frame meter.
+For the first Ryu combo, select **Combo drills → Low kick cancel**. At the starting distance, hold **S** and tap **K**. As the kick connects, add **D**, release **S** and tap **O**. A successful early cancel skips 21 ticks of the original attack and scores 1,060 damage in the model. Press **Demo** to see the timing. Pause with **Space**, step with **.**, or drag the frame meter.
 
 - **Inputs** shows the newest changes first. The number is the hold duration in simulation ticks. The circle means neutral.
 - **Frames** adds button windows and the two action tracks. F0 is the first attack. Walking, dashes and jumps also run while the attack counter is idle.
@@ -33,19 +36,25 @@ For the first combo, select **Combo drills → Low kick cancel**. At the startin
 
 Blue, yellow and red mean light, medium and heavy. Follow arrows in sequence and attack with the last direction at the plus sign. The original fist and foot drawings follow [the Classic strength convention](https://www.reddit.com/r/StreetFighter/comments/1h7elyu/). Drill arrows reverse after you cross sides.
 
+## Practicing with Ingrid
+
+- Open **Move list → In practice** to browse 38 modeled entries. Select a move to see its first active frame, then play, step or scrub its timeline. Blue marks hurtboxes, red marks attacks and gray marks the body. **All moves** also includes 35 data-only entries. Search by input, English name or the displayed Chinese name.
+- To try a charge facing right, roll **↓ ↙ ← + light punch** (214LP). Tap for one crest or hold for up to four. Heavy Sun Flare (214HP) spends up to two. Set **Training settings → Starting crests** to compare repeated attempts.
+- For a first drill choose **Low kick into Sun Rise**. Cancel crouching medium kick into **↓ ↘ → + medium kick**. Press **B** to inspect contact in practice. See [the reference comparison and model limits](docs/ingrid.md).
+
 ## Scope and evidence
 
-Phase one has 30 input variants, eight drills and two selectable snapshots. The [December 17 version](data/ryu/2026-12-17.json) combines a pinned [FAT](https://github.com/D4RKONION/FAT) baseline with reviewed [patch changes](https://dood.gg/en/street-fighter-6/patch-notes/). The [October version](data/ryu/2026-10-22.json) remains available in Settings. See the [update and rollback instructions](docs/sources.md#update-or-roll-back).
+Ryu has 30 input variants. Both characters have two selectable snapshots. The [December 17 version](data/ryu/2026-12-17.json) combines a pinned [FAT](https://github.com/D4RKONION/FAT) baseline with reviewed [patch changes](https://dood.gg/en/street-fighter-6/patch-notes/). The [October version](data/ryu/2026-10-22.json) remains available in Settings. See [Ryu updates](docs/sources.md#update-or-roll-back) and [Ingrid updates](data/ingrid/README.md#verify-or-update).
 
-[Route notes](docs/routes.md) distinguish public examples from inferred combinations. Walking speeds and movement durations come from the snapshots. [Collision notes](docs/collision.md) explain the original per-tick boxes, jab spacing and uppercut timing. Reach, jump contact, pushback, projectile travel, cancel edges and some Drive timings are estimates. Exact controller latency and in-game parity require matching recordings. OD, supers, Denjin, full Drive and juggle rules, other specials and Ingrid remain outside this build. See [validation and remaining work](docs/README.md).
+[Route notes](docs/routes.md) distinguish public examples from inferred combinations. Walking speeds and movement durations come from the snapshots. [Collision notes](docs/collision.md) explain the original per-tick boxes, jab spacing and uppercut timing. Reach, jump contact, pushback, projectile travel, cancel edges and some Drive timings are estimates. Exact controller latency and in-game parity require matching recordings. OD attacks, supers, Denjin, full Drive and juggle rules and several specials remain outside playable practice. See [validation and remaining work](docs/README.md).
 
 ## Repository
 
 | Path | Responsibility | Status |
 | --- | --- | --- |
 | [src/engine](src/engine/) | Clock, movement, command recognition, action and stun timing, contact, scaling and drill grading | Headless tests |
-| [src/drills.js](src/drills.js) | Routes and editable input allowances | Eight drills |
-| [src/motion](src/motion/) | Procedural poses and limb interpolation | 30 inputs and locomotion |
+| [src/characters.js](src/characters.js) and [src/drills.js](src/drills.js) | Character configuration, routes and input allowances | 16 drills |
+| [src/motion](src/motion/) | Procedural poses and limb interpolation | Two original move sets and shared locomotion |
 | [src/ui](src/ui/) and [src/main.js](src/main.js) | Canvas, controls, command symbols and live frame meter | Browser client |
 | [data](data/) | Version index, normalized snapshots and reviewed corrections | Two versions |
 | [scripts](scripts/) | Local server, source verification, candidate generation and traces | Node standard library |

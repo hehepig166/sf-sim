@@ -1,7 +1,8 @@
 import { lastImpact } from './contact.js'
-import { collision } from './geometry.js'
+import { shotBox } from './sun-shot.js'
+import { collision, hurtboxes, overlaps } from './geometry.js'
 import { phase } from './timing.js'
-import { activeIndex, actionTick, uppercutOffset } from './track.js'
+import { activeIndex, actionTick, riseOffset } from './track.js'
 import { stage } from './movement.js'
 
 // Training estimates in source distance units. The 5LP block distance is
@@ -24,8 +25,8 @@ function pushAt(impact,frame) {
 }
 
 function advanceRoot(body,id,move,t) {
-  if (!move.airborneFrames) return
-  const delta = uppercutOffset(id,move,t).x-uppercutOffset(id,move,t-1).x
+  if (!move.airborneFrames && !move.riseFrames) return
+  const delta = riseOffset(id,move,t).x-riseOffset(id,move,t-1).x
   if (delta) body.move(body.facing*delta)
 }
 
@@ -36,6 +37,25 @@ export function stepWorld(body,actions,frame,locked) {
   body.step({locked,frozen:state==='hitstop',push,
     rush:state==='rush' ? frame-actor.rush.moveAt : null})
   if (actor && state!=='hitstop') advanceRoot(body,actor.id,actor.move,actionTick(actor,frame))
+}
+
+// Resolve the release position after pending recoil, then let the projectile
+// move independently of the hands, even after the attacker recovers.
+export function projectShot(body,actions,frame,start,id,move) {
+  const future = body.copy()
+  for (let f=frame+1;f<start;f++) stepWorld(future,actions,f,true)
+  for (let t=1;t<=move.startup;t++) {
+    const f = start+t-1
+    if (f>frame) future.step({locked:true,push:pushAt(lastImpact(actions,f),f)})
+  }
+  const root = future.snapshot()
+  const target = hurtboxes(root.foe,0,-root.facing)
+  for (let flight=0;flight<112;flight++) {
+    const rect = shotBox(root,id,flight)
+    if (!rect) break
+    if (target.some(box=>overlaps(rect,box))) return {root,flight}
+  }
+  return {root}
 }
 
 // With a passive dummy the future until the next attack connects is

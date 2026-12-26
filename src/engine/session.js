@@ -1,7 +1,8 @@
 import { cancelWindow, nextWindow, preview, strike } from './timing.js'
 import { supports } from './contact.js'
 import { targetFor } from './targets.js'
-import { stepWorld, project } from './spatial.js'
+import { stepWorld, project, projectShot } from './spatial.js'
+import { charge, crestBalance, extendCharge, withCrests } from './crests.js'
 import { Movement, flight } from './movement.js'
 
 // The drill observes combat. It has no veto over movement, attacks or cancels.
@@ -21,10 +22,15 @@ export class Session {
   reset() {
     this.body = this.movement && new Movement(this.movement)
     this.drive = 6
-    this.clearRun()
+    this.clearRun(this.policy.initialCrests ?? 0)
   }
 
-  clearRun() {
+  get crests() {
+    return crestBalance(this.actions,this.frame,this.startCrests)
+  }
+
+  clearRun(initial=this.crests) {
+    this.startCrests = initial
     this.actions = []
     this.path = []
     this.frame = 0
@@ -87,7 +93,8 @@ export class Session {
     }
     // The rush waits for the full active period of 2MK. Hold both clocks
     // through the common freeze, then allow a normal after nine rush ticks.
-    const start = Math.max(this.frame,w.ready+({'2MK':2,'5LK':1}[prev.id] ?? 0))
+    const delay = prev.move.cancelWait ? 0 : ({'2MK':2,'5LK':1}[prev.id] ?? 0)
+    const start = Math.max(this.frame,w.ready+delay)
     const event = prev.events.findLast(e => e.frame < start)
     event.until += 9
     prev.defenderEnd = event.until
@@ -103,6 +110,7 @@ export class Session {
       return
     }
     if (this.last && this.frame < this.finish+30) ++this.frame
+    extendCharge(this.last,this.frame)
     if (this.body) {
       stepWorld(this.body,this.actions,this.frame,this.locked)
       if (this.last && this.frame <= this.finish) this.path[this.frame] = this.body.snapshot()
@@ -114,20 +122,29 @@ export class Session {
     }
     if (this.frame === this.finish+15) this.notice = null
     if (!this.route.length || this.result) return
-    if (!this.expected && this.frame >= this.last.events.at(-1).frame) {
+    if (!this.expected && this.frame >= this.last.events.at(-1)?.frame) {
       this.result = {kind:'success'}
     } else if (this.window && this.frame > this.window.close) {
       this.result = {kind:'miss',id:this.expected}
     }
   }
 
-  press(input) {
+  press(input,held=false) {
     if (this.demo) this.reset()
     if (input === 'DR') return this.rush()
     this.notice = null
     const body = this.body
     if (body?.locked && !body.airborne && !(body.pose === 'land' && this.last?.move.airborne)) return
-    const id = body?.airborne ? '8'+input.slice(-2) : input
+    const airCast = body?.airborne && this.moves[input]?.air
+    if (airCast) {
+      const age = body.jump.age+1
+      const [first,last] = airCast.charge ? [17,33] : [13,29]
+      if (body.heading<0 || age<first || age>last) {
+        this.notice = {kind:'airWindow',id:first+'–'+last}
+        return
+      }
+    }
+    const id = body?.airborne && !airCast ? '8'+input.slice(-2) : input
     if (!this.moves[id]) {
       this.notice = {kind:'unsupported',id}
       return
@@ -137,7 +154,7 @@ export class Session {
     const prev = this.last
     if (prev && this.frame <= prev.start) return
     const expected = this.expected, w = this.window
-    const accepted = this.execute(id)
+    const accepted = this.execute(id,held)
     if (!this.route.length || this.result?.kind === 'success') return
     if (!accepted && id !== expected) return
     const mismatch = this.actions.findIndex((a,i) => a.id !== this.route[i])
@@ -152,12 +169,16 @@ export class Session {
     }
   }
 
-  execute(id) {
+  execute(id,held) {
     const {frame,policy,body,moves} = this
     const prev = this.last
     const branch = targetFor(prev,id,moves,policy)
     const target = branch && frame <= branch.window.close ? branch : null
-    const move = target?.move ?? moves[id]
+    const airCast = body?.airborne && moves[id].air
+    // A buffered cast can begin after the last gain of a charge.
+    const balance = prev?.move.charge ? crestBalance(this.actions,prev.end,this.startCrests) : this.crests
+    let move = target?.move ?? withCrests(airCast || moves[id],balance)
+    if (airCast && body.heading===0 && move.neutralRecovery) move = {...move,landingRecovery:move.neutralRecovery}
     let start = frame, transition, enhanced = false
     let outcome = this.opening
     if (prev) {
@@ -179,14 +200,30 @@ export class Session {
           return false
         }
       }
-      outcome = prev.guard ? prev.outcome : 'hit'
-    } else if (!supports(outcome,id)) {
+      if (!prev.move.charge) outcome = prev.guard ? prev.outcome : 'hit'
+    }
+    if ((!prev || prev.move.charge) && !supports(outcome,id)) {
       this.notice = {kind:'normalOnly',id}
       return false
     }
+    if (airCast) {
+      if (body.jump.attacked) return false
+      body.jump.hover = move.hover
+    }
+    if (move.charge) {
+      if (airCast) body.jump.attacked = true
+      this.actions.push(charge(id,move,start,frame,balance,held && !airCast))
+      if (body) this.path[frame] = body.snapshot()
+      return true
+    }
     const options = {move,enhanced}
     if (body) {
-      if (move.projectile) {
+      if (move.sunShot) {
+        const shot = projectShot(body,this.actions,frame,start,id,move)
+        options.shotRoot = shot.root
+        if (shot.flight==null) outcome = 'whiff'
+        else options.flight = shot.flight
+      } else if (move.projectile) {
         options.flight = flight(id,body.gap)
       } else {
         if (move.airborne && (body.jump?.attacked || !body.airborne)) return false
@@ -203,10 +240,10 @@ export class Session {
       const side = options.contacts?.[0].side ?? body?.facing ?? 1
       outcome = side === (outcome==='left' ? -1 : 1) ? 'block' : 'hit'
     }
-    if (prev && outcome !== 'whiff') {
+    if (prev && !prev.move.charge && outcome !== 'whiff') {
       const prior = prev.events.findLast(e => e.frame < start)
       const gap = start+(options.contacts?.[0].tick ?? move.startup)-1+(options.flight ?? 0)-(prior?.until ?? 0)
-      if (prev.knockdown && gap < 0) {
+      if (prev.knockdown && gap < 0 && transition!=='target') {
         this.notice = {kind:'down'}
         return false
       }
@@ -217,6 +254,7 @@ export class Session {
     }
     const action = strike(moves,id,start,frame,outcome,options)
     if (body && move.airborne) body.jump.attacked = true
+    if (options.shotRoot) action.shotRoot = options.shotRoot
     if (body && move.projectile) action.events[0].side = body.facing
     if (target && transition === 'target') action.target = target.key
     if (transition) action.transition = transition

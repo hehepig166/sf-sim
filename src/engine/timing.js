@@ -29,14 +29,20 @@ export function strike(moves, id, start, press = start, outcome = 'hit', options
     const damage = late ? move.lateDamage : hit.damage
     events.push({frame,stop,activeEnd,damage,side,crossUp,until:stun == null ? null : frame+stop+stun+bonus})
   }
+  for (let i=0;i<events.length-1;i++) {
+    events[i].until ??= events[i+1].frame
+  }
   const first = events[0], final = events.at(-1)
   const delay = contacts.at(-1).tick-windows[contacts.at(-1).index].startup
   const recovery = move.airborne ? start+landing+freeze : release+(move.active ?? 1)+freeze
   const conditional = guard ? move.blockRecovery : whiff ? move.whiffRecovery : undefined
   const end = recovery + (conditional ?? move.recovery ?? move.landingRecovery)
-  const knockdown = !whiff && !guard && !!move.knockdown
   const partial = !whiff && contacts.at(-1).index < windows.length-1
-  const advantage = whiff ? null : move.airborne || partial ? final.until-end : knockdown ? move.knockdown
+  const knockdown = !whiff && !guard && !!move.knockdown && !partial
+  const useStun = (move.airborne && !knockdown) || partial
+  const advantage = whiff ? null
+    : useStun ? (final.until ?? final.frame+final.stop+1)-end
+    : knockdown ? move.knockdown
     : (guard ? move.block : move.hit)+bonus+delay
   const defenderEnd = whiff ? 0 : end+advantage
   final.until = defenderEnd
@@ -53,7 +59,7 @@ export function cancelWindow(prev, next, policy, frame = prev.contact) {
   if (prev.move.specialCancel && next.special) {
     const hit = prev.events.findLast(e => e.frame <= frame) ?? prev.events[0]
     return { kind:'cancel', open:Math.max(prev.start+1,prev.contact-policy.cancelBuffer),
-      ready:hit.frame+1+hit.stop, close:prev.contact+prev.move.confirm-1 }
+      ready:hit.frame+1+hit.stop+(prev.move.cancelWait ?? 0), close:prev.contact+prev.move.confirm-1 }
   }
   if (prev.move.chain && next.chain) {
     return { kind:'chain', open:Math.max(prev.start+1,prev.contact-policy.chainBuffer),
@@ -63,9 +69,10 @@ export function cancelWindow(prev, next, policy, frame = prev.contact) {
 }
 
 export function nextWindow(prev, moves, id, policy) {
-  if (!prev || prev.knockdown || prev.outcome === 'whiff' || !moves[id]) return null
+  if (!prev || prev.outcome === 'whiff' || !moves[id]) return null
   const target = targetFor(prev,id,moves,policy)
   if (target) return target.window
+  if (prev.knockdown || prev.move.charge) return null
   const next = { ...moves[id], special:id.length > 3 }
   const deadline = prev.defenderEnd - next.startup
   const cancel = cancelWindow(prev, next, policy)
@@ -99,6 +106,7 @@ export function phase(a, frame) {
     return frame < a.rush.end ? 'rush' : 'idle'
   }
   if (!a || frame < a.start || frame >= a.end) return 'idle'
+  if (a.move.charge) return frame<a.recovery ? 'charge' : 'recovery'
   const t = actionTick(a,frame)
   if (t < a.move.startup) return 'startup'
   if (!a.move.projectile && a.events.some(e => frame>e.frame && frame<=e.frame+e.stop)) return 'hitstop'
@@ -113,12 +121,13 @@ export function defenderPhase(hit, frame) {
   if (frame >= event.until) return 'idle'
   if (hit.rush && frame >= hit.rush.start && frame < hit.rush.moveAt) return 'hitstop'
   if (frame > event.frame && frame <= event.frame+event.stop) return 'hitstop'
-  if (hit.knockdown) return 'knockdown'
+  if (hit.knockdown && event === hit.events.at(-1)) return 'knockdown'
   return hit.guard ? 'blockstun' : 'hitstun'
 }
 
 export function poseProgress(a, frame) {
   if (frame >= a.end) return 1
+  if (a.move.charge) return Math.min(.5,(frame-a.start+1)/a.move.total)+Math.max(0,.5-(a.end-frame-1)/a.move.total)
   const t = actionTick(a,frame)
   if (frame >= a.recovery && !a.move.airborne && !a.move.airborneFrames) {
     return .6+.4*(frame-a.recovery)/(a.end-a.recovery)

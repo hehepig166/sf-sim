@@ -12,6 +12,7 @@ const strength = {L:'Light',M:'Medium',H:'Heavy'}
 const angle = {1:225,2:180,3:135,4:270,6:90,7:315,8:0,9:45}
 export const directionName = {1:'down-back',2:'down',3:'down-forward',4:'back',6:'forward',7:'up-left',8:'up',9:'up-right'}
 export function attackName(button) {
+  if (button[0]==='A') return t(button[1]==='P'?'Any punch':'Any kick')
   return t(strength[button[0]] + (button[1] === 'P' ? ' punch' : ' kick'))
 }
 
@@ -34,6 +35,6 @@ const plus = () => `<svg class="plus" role="img" aria-label="${t('plus')}" viewB
 // Directions in sequence, plus signs only between simultaneous inputs.
 export function notation(id) {
   const directions = [...id.match(/^\d+/)[0]].filter(d => d !== '5').map(d => directionIcon(d,true)).join('')
-  const attacks = id.match(/[LMH][PK]/g).map(attackIcon)
+  const attacks = id.match(/[LMH]?[PK]/g).map(key => attackIcon(key.length===1 ? 'A'+key : key))
   return '<span class="cmd">'+[directions,...attacks].filter(Boolean).join(plus())+'</span>'
 }
