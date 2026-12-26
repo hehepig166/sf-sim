@@ -19,6 +19,8 @@
 | Other forms | 0 | 9 | Three Dark Ingrid rows and six Monoid rows fall outside the gallery. |
 | **Total** | **66** | **73** | Counts describe the references, independent of playable coverage. |
 
+The [link index](../data/ingrid/gallery.json) maps all 66 gallery labels onto 61 distinct rows. Each link opens at its source when selected. The trainer fetches no gallery media. Unqualified heavy and OD cast labels are treated as zero crests. 4MK and 4HP share a link with their respective follow-ups.
+
 ## Grounded checks
 
 Start close, facing right, with no crests or Drive spent. An arrow separates buttons and **xx** marks a special cancel. The values below are published comparison targets. Knockdown advantage is measured in frames.
@@ -39,7 +41,7 @@ The [December changes](https://dood.gg/en/street-fighter-6/patch-notes/) raised 
 
 ## What the trainer implements
 
-The **In practice** filter selects 38 of 73 reference entries. Both snapshots use the same original stick-figure poses. The two December timing changes applied here are 2MK and grounded 214MP. The jumping HK window and the patch's collision changes still need measurements.
+The **In practice** filter selects 53 of 73 reference entries. Both snapshots use the same original stick-figure poses. The two December timing changes applied here are 2MK and grounded 214MP. The jumping HK window and the patch's collision changes still need measurements.
 
 | Modeled entries | Count | What to test |
 | --- | ---: | --- |
@@ -48,7 +50,11 @@ The **In practice** filter selects 38 of 73 reference entries. Both snapshots us
 | Target follow-ups | 3 | Compare 5MP → 5MK, 4MK → 5HP and 4HP → 5HP with ordinary button presses. |
 | Sun Shot | 3 | Compare the unheld light, medium and heavy projectile paths. |
 | Sun Rise | 2 | Compare light and medium kicks at close range and after 2MK. |
-| Sun Flare and Solar Burst | 8 | For each stance, compare charge, medium and heavy with one or two crests. Heavy at zero uses medium's values. |
+| Sun Flare and Solar Burst | 14 | Ground and air charge, medium, one- and two-crest heavy, and all three OD levels. Heavy at zero uses medium's values. |
+| Throws | 2 | Compare a normal hit, guard, a punish and a miss. Watch the facing direction after a back throw. |
+| Drive Impact and Parry | 2 | Turn on dummy jabs and inspect the defensive frames on both tracks. |
+| Vanishing Sun | 3 | Forward and upward strike after repositioning. Retreat has no strike. |
+| Sun Veil | 2 | Both the regular and OD versions require an incoming strike. |
 
 Eight drills exercise the controls and three target branches. The four grounded routes above have published damage comparisons. Run `node scripts/trace.js 3 2026-12-17 --character=ingrid --boxes` for a per-tick trace of the three-jab route. Frames in the isolated move preview start at 1 and exclude hitstop. The live session starts at 0 and includes hitstop.
 
@@ -56,4 +62,4 @@ The pose sampler places joints each tick. The engine uses those positions and a 
 
 Holding grounded light punch through charge frames 23, 85 and 131 extends the charge. The full sequence awards crests on 42, 88, 134 and 182. A short charge instead awards one on 47. Heavy casts spend the first crest on frame 2 and a second at first activity. Replays derive the balance from those events. At four crests the trainer caps the count and omits the extra Drive gain.
 
-For a neutral or forward jump, the trainer accepts the air charge on frames 17–33 and attacking Solar Burst on frames 13–29. The air stall is an estimate. Late inputs without a projectile, held Sun Shot and overlapping projectile actions are outside the model. The remaining 35 reference entries include OD moves, heavy Sun Rise, throws, supers, the jumping target follow-up and alternate forms. The [data notes](../data/ingrid/README.md) explain why the fourth heavy Sun Rise contact remains open.
+For a neutral or forward jump, the trainer accepts the air charge on frames 17–33 and attacking Solar Burst on frames 13–29. The air stall is an estimate. Late inputs without a projectile, held Sun Shot and overlapping projectile actions are outside the model. The remaining 20 reference entries include OD Sun Shot, heavy and OD Sun Rise, supers, the jumping target follow-up and alternate forms. The Drive Rush cancel works in practice but has no isolated preview. The [data notes](../data/ingrid/README.md) explain why the fourth heavy Sun Rise contact remains open.

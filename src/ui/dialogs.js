@@ -34,7 +34,15 @@ export function moveTable(data) {
     <p>${cn ? '数据来自 ' : 'Data from '}<a href="https://github.com/D4RKONION/FAT" target="_blank" rel="noreferrer">FAT</a>${cn ? '，已结合' : ' with '}<a href="https://shoryu.site/character/ryu" target="_blank" rel="noreferrer">${cn ? '首帧命中修正' : 'first-contact corrections'}</a>${patch ? `${cn ? '和' : ' and '}<a href="https://dood.gg/en/street-fighter-6/patch-notes/" target="_blank" rel="noreferrer">${cn ? '十二月更新' : 'December updates'}</a>` : ''}${cn ? '。' : '.'}</p>`
 }
 
-export function help() {
+export function help(character) {
+  const system = character==='Ingrid' ? `<div class="ingrid-buttons">${[
+    ['5LPLK','G','Throw · hold back to switch sides','投技 · 按住后方向换边'],
+    ['5HPHK','T','Drive Impact','斗气迸放'],
+    ['5MPMK','I + K','Drive Parry · hold both','斗气格挡 · 同时按住'],
+    ['6KKK','Y','Vanishing Sun · forward, down or back','瞬移 · 前、下或后方向'],
+    ['22K','J','Sun Veil · any kick, two for OD','日光帷幕 · 任意脚，双脚为 OD'],
+    ['214PP','U + I','OD Sun Flare · any two punches','OD 太阳耀斑 · 任意双拳']
+  ].map(([id,key,en,zh])=>'<div>'+notation(id)+'<kbd>'+key+'</kbd><span>'+(language==='zh-CN'?zh:en)+'</span></div>').join('')}</div>` : ''
   const legend = `<div class="legend-buttons">${['L','M','H'].map((weight,n) =>
     '<div>'+attackIcon(weight+'P')+attackIcon(weight+'K')+t(['Light','Medium','Heavy'][n])+'</div>').join('')}</div>`
   if (language === 'zh-CN') return `
@@ -45,6 +53,7 @@ export function help() {
     <p>使用 <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> 或方向键移动。上跳，下蹲，连续按两次左或右冲刺。同时按住两个方向可输入斜向。换边后，招式的左右方向随之反转。</p>
     <ul><li><kbd>U</kbd> <kbd>I</kbd> <kbd>O</kbd> · 轻拳、中拳、重拳</li>
     <li><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> · 轻脚、中脚、重脚</li></ul>
+    ${system}
     <p>斗气冲刺取消（绿冲取消）可在回中或按住前方向时按 <kbd>Shift</kbd> 或同时按中拳和中脚，也可连按两次前。每次消耗 3 格斗气，重置可补满。</p>
     <p>触屏操作时，一指在方向区滑动，另一指点按攻击键。标准手柄用方向键或左摇杆移动，X/Y/RB 出拳，A/B/RT 出脚，LB 绿冲取消，Back 重置。</p>
     <h3>练习</h3>
@@ -60,6 +69,7 @@ export function help() {
     <p>Move with <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrows. Up jumps, down crouches. Double-tap left or right to dash. Hold two directions for a diagonal. Motions reverse after crossing sides.</p>
     <ul><li><kbd>U</kbd> <kbd>I</kbd> <kbd>O</kbd> · light, medium and heavy punches</li>
     <li><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> · light, medium and heavy kicks</li></ul>
+    ${system}
     <p>For a Drive Rush cancel, press <kbd>Shift</kbd> or both medium buttons at neutral or forward. Double-tapping forward also works. Each cancel costs three bars. Reset refills them.</p>
     <p>Slide on the direction pad and tap attacks with another finger. On a standard gamepad, use the D-pad or left stick, X/Y/RB for punches, A/B/RT for kicks, LB for Drive cancel and Back to reset.</p>
     <h3>Practice</h3>
@@ -81,11 +91,13 @@ export function settings(index, data) {
       <option value="ingrid"${data.character==='Ingrid'?' selected':''}>${t('Ingrid')}</option>
     </select></label>
     ${data.character==='Ingrid' ? '<label>'+t('Starting crests')+'<select id="initial-crests">'+[0,1,2,3,4].map(n=>'<option>'+n+'</option>').join('')+'</select></label>':''}
+    ${data.character==='Ingrid' ? '<label>'+t('Dummy jabs during defense')+'<input type="checkbox" id="dummy-jab"></label>':''}
     <label>${t('Frame data')}
     <select id="snapshots">${index.versions.map(v =>
       '<option '+(data.version === v ? 'selected' : '')+'>'+v+'</option>').join('')}</select></label>
     <label>${t('Show practice boxes (B)')}<input type="checkbox" id="boxes"></label>
     <p>${cn ? '红色表示攻击判定框，蓝色表示受击框，灰色表示碰撞框，橙色表示发生接触。判定框为火柴人模型的估算值。' : 'Red shows melee attacks, blue shows vulnerable areas and gray shows body spacing. Orange marks contact. These are estimates for the stick figures.'}</p>
+    ${data.character==='Ingrid' ? '<p>'+t('The dummy jabs on frame 10 against a parry or Sun Veil, and on frames 10 and 22 against Drive Impact.')+'</p>':''}
     <p>${data.character==='Ingrid' ? t('Changing character, crests or frame data resets practice.') : cn ? '切换帧数数据版本会重置当前练习。十二月版本调整了站立重拳和站立重脚被防时的帧数。' : 'Changing the snapshot restarts this drill. The December update changes standing heavy punch and kick on block.'}</p>
     <p>${cn ? `正常速度为每秒 60 帧。暂停后，点按下方工具栏的 ${icon('step')} 可前进一帧。` : `Timing runs at 60 frames per second at full speed. Use ${icon('step')} in the stage toolbar to step through a paused attempt.`}</p>`
 }

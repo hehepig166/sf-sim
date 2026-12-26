@@ -1,5 +1,5 @@
-import { lastImpact } from '../engine/contact.js'
-import { phase, defenderPhase } from '../engine/timing.js'
+import { lastImpact, dummyState } from '../engine/contact.js'
+import { phase } from '../engine/timing.js'
 import { t } from './i18n.js'
 import { directionIcon, attackIcon } from './notation.js'
 
@@ -42,7 +42,7 @@ export function makeMeter() {
     const end = Math.max(last?.rush?.end ?? last?.end ?? 0,last?.defenderEnd ?? 0)
     const size = Math.ceil(Math.max(60, Math.min(160, end)) / 10) * 10
     const start = Math.max(0,end-size)
-    const key = actions.map(a => [a.id,a.start,a.contact,a.outcome,a.end,a.defenderEnd,a.rush?.start].join(':')).join('/')
+    const key = actions.map(a => [a.id,a.start,a.contact,a.outcome,a.end,a.defenderEnd,a.rush?.start,a.move.jabs].join(':')).join('/')
     if (key !== lastKey) {
       lastKey = key
       seek.min = start
@@ -53,9 +53,9 @@ export function makeMeter() {
       const attacker = [], defender = []
       for (let t = start; t < start + size; t++) {
         const a = actions.findLast(a => a.start <= t)
-        const hit = lastImpact(actions,t)?.action
+        const hit = lastImpact(actions,t)
         attacker.push('<span class="'+phase(a,t)+'"></span>')
-        defender.push('<span class="'+defenderPhase(hit,t)+'"></span>')
+        defender.push('<span class="'+dummyState(a,hit,t).phase+'"></span>')
       }
       track.innerHTML = attacker.join('')
       target.innerHTML = defender.join('')
@@ -72,7 +72,8 @@ export function makeMeter() {
     const hit = lastImpact(actions,f)
     const state = (name, end) => name === 'idle' ? t('ready') : t(name)+' · '+t('{}f to act',Math.max(0,end-f))
     const p1 = state(phase(a,f),a?.rush?.ready ?? a?.end)
-    const cpu = state(defenderPhase(hit?.action,f),hit?.event.until)
+    const response = dummyState(a,hit,f)
+    const cpu = state(response.phase,f+response.left)
     const advantage = !a || a.advantage == null || a.rush || f < a.contact ? '' :
       '   /   '+(a.knockdown ? t('KD')+' ' : '')+(a.advantage>0 ? '+' : '')+t('{}f',a.advantage)
     byId('readings').textContent = !session.last && last ? t('Demo preview')

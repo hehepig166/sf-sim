@@ -5,9 +5,16 @@ import { targetFor } from './targets.js'
 const stunBonus = { hit:0, counter:2, punish:4, rush:4, block:0, burnout:4, whiff:0 }
 
 export function strike(moves, id, start, press = start, outcome = 'hit', options = {}) {
-  const move = options.move ?? moves[id]
+  let move = options.move ?? moves[id]
   if (!move) throw new Error('Unsupported move ' + id)
   if (!Object.hasOwn(stunBonus,outcome)) throw new Error('Unknown contact condition')
+  if (move.grab && !['punish','whiff'].includes(outcome)) outcome = 'hit'
+  const crumple = !!move.impact && (outcome==='punish' ||
+    (!!move.absorbed?.length && ['hit','counter'].includes(outcome)))
+  if (move.grab && outcome!=='whiff') {
+    move = {...move,throwConnected:true,active:1,recovery:move.throwDuration,
+      damage:outcome==='punish' ? move.punishDamage : move.damage}
+  }
   const whiff = outcome === 'whiff', guard = outcome === 'block' || outcome === 'burnout'
   const release = start+move.startup-1
   const landing = options.air?.landing ?? move.startup+move.active
@@ -38,9 +45,10 @@ export function strike(moves, id, start, press = start, outcome = 'hit', options
   const conditional = guard ? move.blockRecovery : whiff ? move.whiffRecovery : undefined
   const end = recovery + (conditional ?? move.recovery ?? move.landingRecovery)
   const partial = !whiff && contacts.at(-1).index < windows.length-1
-  const knockdown = !whiff && !guard && !!move.knockdown && !partial
+  const knockdown = !crumple && !whiff && !guard && !!move.knockdown && !partial
   const useStun = (move.airborne && !knockdown) || partial
   const advantage = whiff ? null
+    : crumple ? 21
     : useStun ? (final.until ?? final.frame+final.stop+1)-end
     : knockdown ? move.knockdown
     : (guard ? move.block : move.hit)+bonus+delay
@@ -48,7 +56,7 @@ export function strike(moves, id, start, press = start, outcome = 'hit', options
   final.until = defenderEnd
   return {
     id, move, press, start, release, events, contact:first.frame, outcome, guard,
-    stop:first.stop, knockdown, advantage, defenderEnd, recovery, end,
+    stop:first.stop, knockdown, crumple, advantage, defenderEnd, recovery, end,
     resume:first.frame+1+(move.projectile ? 0 : first.stop)
   }
 }
@@ -106,9 +114,13 @@ export function phase(a, frame) {
     return frame < a.rush.end ? 'rush' : 'idle'
   }
   if (!a || frame < a.start || frame >= a.end) return 'idle'
+  if (a.move.veil && frame>=a.start+a.move.veil[0]-1 && frame<a.start+(a.move.trigger ?? a.move.veil[1])) return 'parry'
+  if (a.move.parry && frame<a.recovery) return 'parry'
+  if (a.move.vanish && a.move.passive && frame<a.recovery) return frame<a.release ? 'startup' : 'evade'
   if (a.move.charge) return frame<a.recovery ? 'charge' : 'recovery'
   const t = actionTick(a,frame)
   if (t < a.move.startup) return 'startup'
+  if (a.move.throwConnected && frame>a.contact) return 'throwing'
   if (!a.move.projectile && a.events.some(e => frame>e.frame && frame<=e.frame+e.stop)) return 'hitstop'
   if (frame >= a.recovery) return 'recovery'
   if (activeIndex(a.move,t) >= 0) return 'active'
@@ -121,6 +133,8 @@ export function defenderPhase(hit, frame) {
   if (frame >= event.until) return 'idle'
   if (hit.rush && frame >= hit.rush.start && frame < hit.rush.moveAt) return 'hitstop'
   if (frame > event.frame && frame <= event.frame+event.stop) return 'hitstop'
+  if (hit.move.grab && frame<hit.end) return 'captured'
+  if (hit.crumple) return 'crumple'
   if (hit.knockdown && event === hit.events.at(-1)) return 'knockdown'
   return hit.guard ? 'blockstun' : 'hitstun'
 }

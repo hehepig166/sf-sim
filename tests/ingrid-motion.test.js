@@ -1,11 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { characterData } from '../src/characters.js'
+import { modelFor, inspectFrame } from '../src/ui/inspector.js'
 import { samplePose } from '../src/motion/index.js'
 import { actionTick, progressAt } from '../src/engine/track.js'
 import { strike } from '../src/engine/timing.js'
 
-const {moves} = JSON.parse(readFileSync(new URL('../data/ingrid/2026-12-17.json',import.meta.url)))
+const read = date => JSON.parse(readFileSync(new URL('../data/ingrid/'+date+'.json',import.meta.url)))
+const {moves} = read('2026-12-17')
 const sample = (pose,progress,options) => samplePose({character:'ingrid',pose,progress,...options})
 const onTick = (pose,tick,options) => {
   const move = moves[pose]
@@ -35,16 +38,33 @@ test('Ingrid has her own grounded, jumping and directional strikes, with fixed a
   assert.ok(sample('8MK',.4).rearToe[0] < sample('8LK',.4).rearToe[0])
 })
 
+function checkReach(p,label) {
+  for (const side of ['front','rear']) {
+    assert.ok(distance(p.hip,p[side+'Ankle']) <= 132,label+' leg')
+    assert.ok(distance(p[side+'Shoulder'],p[side+'Fist']) <= 106,label+' arm')
+    assert.ok(p[side+'Knee'][1] <= -9,label+' knee')
+    assert.ok(p[side+'Toe'][1] <= -5,label+' toe')
+  }
+}
+
 test('joint targets stay within reach and above the floor while interpolating', () => {
-  const poses = ['idle','walk','dash','takeoff','jump','land',...Object.keys(moves),'214LP','214MP','214HP']
+  const poses = ['idle','walk','dash','takeoff','jump','land',...Object.keys(moves),
+    '214LP','214MP','214HP','214PP','HPHK','MPMK','LPLK','4LPLK','4KKK','6KKK','2KKK']
   for (const pose of poses) {
-    for (let i=0;i<=100;i++) {
-      const p = sample(pose,i/100)
-      for (const side of ['front','rear']) {
-        assert.ok(distance(p.hip,p[side+'Ankle']) <= 132,pose+' leg')
-        assert.ok(distance(p[side+'Shoulder'],p[side+'Fist']) <= 106,pose+' arm')
-        assert.ok(p[side+'Knee'][1] <= -9,pose)
-        assert.ok(p[side+'Toe'][1] <= -5,pose)
+    for (let i=0;i<=100;i++) checkReach(sample(pose,i/100),pose)
+  }
+})
+
+test('every inspectable Ingrid move stays within reach throughout both snapshots', () => {
+  for (const date of ['2026-10-22','2026-12-17']) {
+    const d = characterData(read(date))
+    for (const row of d.reference) {
+      const model = modelFor(d,row)
+      if (!model) continue
+      const {duration} = inspectFrame(model,1,d.movement)
+      for (let tick=1;tick<=duration;tick++) {
+        const {actor} = inspectFrame(model,tick,d.movement)
+        checkReach(samplePose(actor),row.id+' '+tick)
       }
     }
   }
@@ -104,4 +124,84 @@ test('casting uses distinct cues for charge, horizontal shots, rising shots and 
   assert.ok(sample('214MP',.4).rearFist[0] > 135)
   const air = sample('214MP',.4,{airborne:true})
   assert.ok(air.frontAnkle[1] < -30 && air.rearAnkle[1] < -30)
+})
+
+test('a step lifts the front foot and the shoulder follows a planted contact', () => {
+  const mid = sample('5MP',.23)
+  assert.ok(mid.frontAnkle[1] < -10)
+  assert.equal(mid.rearAnkle[1],-9)
+  for (const id of ['5MP','5HP','5MK','2HP','2HK','6HP']) {
+    const first = sample(id,.4)
+    const follow = sample(id,.6)
+    assert.deepEqual(first.contact,follow.contact,id)
+    assert.notDeepEqual(first.hip,follow.hip,id)
+  }
+})
+
+test('the advancing impact kick coils, steps through, then keeps the toe extended while the hips turn', () => {
+  const at = t => sample('HPHK',t)
+  assert.ok(at(.1).hip[0] < at(0).hip[0])
+  assert.ok(at(.23).rearAnkle[1] < -9)
+  assert.ok(at(.30).frontAnkle[1] < -50)
+  for (let i=40;i<=60;i++) {
+    const p = at(i/100)
+    assert.deepEqual(p.contact,p.frontToe)
+    assert.ok(p.contact[0] >= 260)
+    assert.deepEqual(p.rearAnkle,at(.4).rearAnkle)
+  }
+  assert.deepEqual(at(1).hip,at(0).hip)
+})
+
+test('a missed throw retracts while connected throws pull and release on opposite sides', () => {
+  for (const id of ['LPLK','4LPLK']) {
+    const move = characterData(read('2026-12-17')).moves[id]
+    const connected = {...move,throwConnected:true}
+    const at = tick => sample(id,progressAt(connected,tick),{move:connected,moveTick:tick})
+    const moment = q => at(move.startup+Math.round(q*move.throwDuration))
+    const grip = moment(0)
+    assert.deepEqual(grip.contact,grip.frontFist)
+    assert.deepEqual(grip.frontFist,sample(id,.4,{move}).frontFist)
+    assert.ok(grip.frontFist[0] > 130 && grip.rearFist[0] > 120)
+    assert.ok(moment(.2).frontFist[0] < grip.frontFist[0])
+    if (id === '4LPLK') {
+      assert.ok(moment(.46).frontFist[1] < -260)
+      assert.ok(moment(.61).rearFist[0] < -110)
+    } else assert.ok(moment(.54).frontFist[0] > 165)
+    assert.deepEqual(moment(1).hip,sample('idle',0).hip)
+    for (let tick=1;tick<=move.startup+move.throwDuration;tick++) checkReach(at(tick),id+' '+tick)
+    for (let tick=1;tick<=move.total;tick++) {
+      const miss = sample(id,progressAt(move,tick),{move,moveTick:tick})
+      assert.ok(miss.frontFist[0]>0)
+    }
+  }
+})
+
+test('vanishing kicks leave and regain the floor on their move windows', () => {
+  const roster = characterData(read('2026-12-17')).moves
+  for (const [id,reach] of [['6KKK',158],['2KKK',100]]) {
+    const move = roster[id]
+    const at = tick => sample(id,progressAt(move,tick),{move,moveTick:tick})
+    const [first,last] = move.flight
+    assert.equal(at(first-1).rearAnkle[1],-9)
+    for (let tick=first;tick<=last;tick++) {
+      assert.ok(at(tick).rearAnkle[1]<-9 && at(tick).frontAnkle[1]<-9)
+    }
+    assert.equal(at(last+1).rearAnkle[1],-9)
+    assert.equal(Math.round(at(move.startup).frontToe[0]),reach)
+  }
+  assert.ok(sample('4KKK',.38).head[0] < sample('idle',0).head[0])
+})
+
+test('parry holds a steady guard and OD Sun Flare extends both hands farther', () => {
+  const brace = sample('MPMK',.4)
+  assert.deepEqual(brace,sample('MPMK',.6,{time:2}))
+  assert.ok(brace.frontFist[1] < brace.head[1])
+  assert.deepEqual(sample('MPMK',1).hip,sample('idle',0).hip)
+  for (const airborne of [false,true]) {
+    const od = sample('214PP',.4,{airborne})
+    const normal = sample('214MP',.4,{airborne})
+    assert.ok(od.frontFist[0] > normal.frontFist[0])
+    assert.ok(od.rearFist[0] > normal.rearFist[0])
+    assert.ok(od.hip[1] > normal.hip[1])
+  }
 })

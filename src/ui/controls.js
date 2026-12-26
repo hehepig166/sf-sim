@@ -4,10 +4,12 @@ import { attackIcon, attackName, directionIcon, directionName } from './notation
 
 const keys = { KeyW:8, ArrowUp:8, ShiftLeft:'DR', ShiftRight:'DR', KeyA:4, ArrowLeft:4, KeyS:2, ArrowDown:2, KeyD:6, ArrowRight:6,
   KeyU:'LP',KeyI:'MP',KeyO:'HP',KeyJ:'LK',KeyK:'MK',KeyL:'HK' }
+const shortcuts = {KeyG:'LPLK',KeyT:'HPHK',KeyY:'KKK'}
+const pairs = {DR:['MP','MK'],LPLK:['LP','LK'],HPHK:['HP','HK'],KKK:['LK','MK','HK']}
 const attack = id => typeof id === 'string'
 const shortcut = id => Object.keys(keys).find(code => keys[code] === id)?.slice(-1) ?? ''
 
-export function bindInputs({ onDirection, onAttack, onState, onCommand, onBlur }) {
+export function bindInputs({ hasSystemMoves, onDirection, onAttack, onState, onCommand, onBlur }) {
   const held = new Map()
   const buttons = new Map()
   const directions = document.getElementById('directions')
@@ -22,17 +24,14 @@ export function bindInputs({ onDirection, onAttack, onState, onCommand, onBlur }
       dir = next
       onDirection(dir,stamp)
     }
-    onState(dir,[...new Set(all.filter(attack).flatMap(k => k === 'DR' ? ['MP','MK'] : [k]))],stamp)
+    onState(dir,[...new Set(all.filter(attack).flatMap(k => pairs[k] ?? [k]))],stamp)
     for (const [id, el] of buttons) el.classList.toggle('pressed', has(id) || dir === id)
   }
   function press(source, id, stamp) {
     if (held.get(source) === id) return
     held.set(source, id)
     apply(stamp)
-    if (attack(id)) {
-      const chord = ['MP','MK'].includes(id) && [...held.values()].includes(id==='MP' ? 'MK' : 'MP')
-      onAttack(chord ? 'DR' : id,stamp)
-    }
+    if (attack(id)) onAttack(id,stamp)
   }
   function release(source,stamp) {
     if (held.delete(source)) apply(stamp)
@@ -96,10 +95,11 @@ export function bindInputs({ onDirection, onAttack, onState, onCommand, onBlur }
     if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return
     if (e.target.closest('select, input') && !keys[e.code]?.toString().match(/[PK]/)) return
     if (e.code === 'Space' && e.target.matches('button:focus-visible')) return
-    if (!(e.code in keys) && !['Space','Period','KeyR','KeyH','KeyF','KeyP','KeyB'].includes(e.code)) return
+    const id = keys[e.code] ?? (hasSystemMoves() && shortcuts[e.code])
+    if (!id && !['Space','Period','KeyR','KeyH','KeyF','KeyP','KeyB'].includes(e.code)) return
     e.preventDefault()
     if (e.repeat) return
-    if (keys[e.code]) press(e.code, keys[e.code],e.timeStamp)
+    if (id) press(e.code, id,e.timeStamp)
     else onCommand(e.code)
   })
   window.addEventListener('keyup', e => release(e.code,e.timeStamp))
@@ -119,6 +119,8 @@ export function bindInputs({ onDirection, onAttack, onState, onCommand, onBlur }
       if (down(i)) press('pad-'+i,id)
       else release('pad-'+i)
     })
+    if (down(6) && hasSystemMoves()) press('pad-6','HPHK')
+    else release('pad-6')
     if (down(8) && !resetHeld) onCommand('KeyR')
     resetHeld = down(8)
   }

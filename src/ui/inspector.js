@@ -1,9 +1,10 @@
+import { vanishOffset } from '../engine/ingrid-actions.js'
 import { attackFrame, movingHurtboxes, pushbox } from '../engine/geometry.js'
 import { stage } from '../engine/movement.js'
 import { riseOffset, activeIndex } from '../engine/track.js'
 import { withCrests } from '../engine/crests.js'
-import { drawFighter } from '../motion/index.js'
-import { outline } from './stage.js'
+import { drawFighter, samplePose } from '../motion/index.js'
+import { outline, grabbedDummy, defenseColor } from './stage.js'
 import { icon } from './icons.js'
 import { language, t } from './i18n.js'
 import { notation } from './notation.js'
@@ -33,18 +34,19 @@ export function modelFor(data,row) {
     if (move) return {id,move:{...move,target}}
     return
   }
-  const air = /^(214[LMH]P) \(air(?: ([12]) stock)?\)$/.exec(row.id)
+  const air = /^(214[LMHP]P) \(air(?: ([12]) stock)?\)$/.exec(row.id)
   if (air) return {id:air[1],move:withCrests(data.moves[air[1]].air,Number(air[2]??0))}
-  const variant = /^214HP \(([12]) stock\)$/.exec(row.id)
-  if (variant) return {id:'214HP',move:withCrests(data.moves['214HP'],Number(variant[1]))}
+  const variant = /^(214[HP]P) \(([12]) stock\)$/.exec(row.id)
+  if (variant) return {id:variant[1],move:withCrests(data.moves[variant[1]],Number(variant[2]))}
   if (Object.hasOwn(data.moves,row.id)) return {id:row.id,move:data.moves[row.id]}
 }
 
 // Inspect a single action without contact or freeze. Air normals use the
 // descending part of a neutral jump as a fixed example.
 export function inspectFrame({id,move},tick,movement) {
-  const duration = move.total ?? move.startup+move.active+5
+  const duration = move.throwConnected ? move.startup+move.throwDuration : move.total ?? move.startup+move.active+5
   const root = {character:movement.character,x:0,y:0,facing:1,heading:0}
+  if (move.vanish) root.x = vanishOffset(move,tick).x
   if (move.riseFrames) root.x = riseOffset(id,move,tick).x
   if (move.airborne) {
     root.toLand = duration-tick+1
@@ -53,11 +55,20 @@ export function inspectFrame({id,move},tick,movement) {
     root.y = 4*u*(1-u)*movement.jumpHeight*stage.unit
   }
   const {actor,attacks} = attackFrame(root,id,move,tick)
+  // The isolated preview has no opposing body to constrain the advancing foot.
+  const center = move.impact ? actor.x+samplePose(actor).hip[0] : root.x
   const phase = previewPhase(move,tick)
-  return {actor,attacks,phase,duration,vulnerable:movingHurtboxes(actor,move,tick),body:pushbox(root.x,actor.y)}
+  const dummy = move.throwConnected
+    ? tick>=move.startup ? grabbedDummy({move,contact:move.startup,grabRoot:{...root,foe:stage.spawn}},tick)
+      : {x:stage.spawn,y:0,facing:-1,pose:'idle'}
+    : null
+  return {actor,dummy,attacks,phase,duration,vulnerable:movingHurtboxes(actor,move,tick),body:pushbox(center,actor.y)}
 }
 
 function previewPhase(move,tick) {
+  if (move.veil && tick>=move.veil[0] && tick<=move.veil[1]) return 'parry'
+  if (move.throwConnected && tick>move.startup) return 'throwing'
+  if (move.passive && tick>=move.startup && tick<move.startup+move.active) return move.parry ? 'parry' : 'evade'
   return move.charge ? 'charge' : tick<move.startup ? 'startup'
     : activeIndex(move,tick)>=0 ? 'active' : tick<move.startup+move.active ? 'startup' : 'recovery'
 }
@@ -66,17 +77,20 @@ function paint(canvas,sample) {
   const {actor,body,attacks,vulnerable} = sample
   const ctx = canvas.getContext('2d')
   const {width,height} = canvas
-  const moving = actor.move.riseFrames || actor.move.sunShot
+  const moving = sample.dummy || actor.move.riseFrames || actor.move.sunShot || actor.move.vanish || actor.move.impact
   const scale = Math.min(width/(moving ? 650 : 490),height/(actor.move.airborne ? 565 : moving ? 465 : 342))
   const floor = height*.94
   ctx.clearRect(0,0,width,height)
-  ctx.setTransform(scale,0,0,scale,width*(moving ? .26 : .36),floor)
+  const origin = actor.move.passive && actor.move.vanish ? .68 : actor.move.vanish ? .20
+    : sample.dummy && actor.move.backThrow ? .60 : moving ? .26 : .36
+  ctx.setTransform(scale,0,0,scale,width*origin,floor)
   ctx.fillStyle='#d2d3cf'
   ctx.fillRect(-500,0,1400,2)
+  if (sample.dummy) drawFighter(ctx,{...sample.dummy,color:'#c43d22'})
   drawFighter(ctx,{...actor,time:0,color:'#222320'})
   outline(ctx,body,'#717480')
-  for (const b of vulnerable) outline(ctx,b,'#1676cc')
-  for (const b of attacks) outline(ctx,b,'#d51e42')
+  for (const b of vulnerable) outline(ctx,b,defenseColor(actor))
+  for (const b of attacks) outline(ctx,b,b.grab ? '#8a48bc' : '#d51e42')
   ctx.resetTransform()
 }
 
@@ -146,9 +160,17 @@ function moreFacts(row) {
 function facts(row,model) {
   const cn = language==='zh-CN'
   const entries = {total:'Total',hitstop:'Hitstop',range:'Range',confirm:'Confirm',cancels:'Cancels',...columns}
+  if (model?.move.grab) {
+    entries.total = cn ? '挥空总帧' : 'Whiff total'
+    entries.recovery = cn ? '挥空收招' : 'Whiff rec.'
+  }
   const fields = Object.entries(entries).map(([k,label])=>`<div><dt>${t(label)}</dt><dd>${format(k,row[k])}</dd></div>`)
   const badge = model ? t('In practice') : t('Data only')
-  const tip = cn ? '蓝色为受击框，红色为攻击框，灰色为碰撞框。' : 'Blue hurtboxes · Red attacks · Gray body'
+  const tip = model?.move.grab ? (cn ? '紫色为投判定。命中动作时长为估算值。' : 'Purple grab · Estimated throw duration')
+    : model?.move.impact ? (cn ? '金色为霸体（第 1–27 帧）。' : 'Gold armor · Frames 1–27')
+    : model?.move.veil ? (cn ? '绿色为反击窗口。可在设置中启用木桩轻拳。' : 'Green counter window · Enable dummy jabs in Settings')
+    : model?.move.parry ? (cn ? '绿色为格挡窗口。' : 'Green parry window')
+    : cn ? '蓝色为受击框，红色为攻击框，灰色为碰撞框。' : 'Blue hurtboxes · Red attacks · Gray body'
   return `<strong>${t(row.name)}</strong><div class="source-line">${row.id} · ${badge}</div>
     <dl>${fields.join('')}</dl>
     ${model ? `<div class="source-line">${t('Estimated boxes')} · ${tip}</div>` : ''}
@@ -178,7 +200,10 @@ export function bindInspector(data) {
     $('move-strip').style.setProperty('--at',100*(n-.5)/sample.duration+'%')
     paint($('move-preview'),sample)
   }
-  function choose(entry) {
+  function choose(entry,connect=true) {
+    if (entry?.model?.move.grab && connect) {
+      entry = {...entry,model:{...entry.model,move:{...entry.model.move,throwConnected:true,active:1}}}
+    }
     playing(false)
     current = entry
     $('move-detail').hidden = !entry
@@ -186,7 +211,30 @@ export function bindInspector(data) {
     if (!entry) return
     for (const b of table.querySelectorAll('button')) b.setAttribute('aria-pressed',Number(b.dataset.row)===entry.i)
     $('model').hidden = !entry.model
-    $('move-facts').innerHTML = facts(entry.row,entry.model)+moreFacts(entry.row)
+    const detail = $('move-facts')
+    detail.innerHTML = facts(entry.row,entry.model)+moreFacts(entry.row)
+    if (entry.model?.move.grab) {
+      const toggle = document.createElement('button')
+      toggle.id = 'throw-mode'
+      toggle.textContent = connect ? (language==='zh-CN' ? '查看挥空' : 'Show whiff') : (language==='zh-CN' ? '查看命中' : 'Show throw')
+      toggle.onclick = () => choose(rows[entry.i],!connect)
+      detail.append(toggle)
+    }
+    const clips = data.gallery?.clips.filter(clip=>clip.ids.includes(entry.row.id)) ?? []
+    if (clips.length) {
+      const bar = document.createElement('div')
+      bar.className = 'source-line clip-links'
+      bar.textContent = language==='zh-CN' ? '原站参考' : 'Reference'
+      for (const {url,label} of clips) {
+        const link = document.createElement('a')
+        link.href = url
+        link.target = '_blank'
+        link.rel = 'noreferrer'
+        link.textContent = label+' ↗'
+        bar.append(link)
+      }
+      detail.append(bar)
+    }
     if (entry.model) {
       const {move} = entry.model
       draw(move.charge ? 24 : move.startup)

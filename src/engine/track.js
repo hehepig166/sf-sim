@@ -8,6 +8,14 @@ export function actionTick(a, frame) {
   return elapsed
 }
 
+// Scheduled CPU jabs use the same local tick for graphics, meter and traces.
+export function jabPhase(move,tick) {
+  const contact = move?.jabs?.find(f=>tick>=f-3 && tick<=f+7)
+  if (contact==null) return
+  return {phase:tick===contact ? 'active' : tick<contact ? 'startup' : 'recovery',
+    tick:tick-contact+4,left:contact+8-tick}
+}
+
 export function activeIndex(move,t) {
   if (move.projectile) return t === move.startup ? 0 : -1
   return (move.hits ?? [move]).findIndex(h => t>=h.startup && t<h.startup+h.active)
@@ -25,7 +33,7 @@ function uppercutProgress(move,t) {
 }
 
 export function progressAt(move,t) {
-  if (move.charge) return Math.min(1,t/move.total)
+  if (move.charge || (move.vanish && move.passive)) return Math.min(1,t/move.total)
   const {startup,active,hits} = move
   if (t<startup) return .4*t/startup
   if (move.airborneFrames) return uppercutProgress(move,t)
@@ -35,6 +43,7 @@ export function progressAt(move,t) {
     return Math.min(1,.6+.4*(t-recovery)/duration)
   }
   if (hits) {
+    if (move.burst) return .4+.2*(t-startup)/active
     const second = hits[1].startup
     return t<second ? .4+.15*(t-startup)/(second-startup) : .55+.05*(t-second)/hits[1].active
   }

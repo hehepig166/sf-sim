@@ -1,4 +1,5 @@
 import { Session } from './engine/session.js'
+import { Buttons } from './engine/buttons.js'
 import { CommandReader } from './engine/input.js'
 import { FrameClock } from './engine/clock.js'
 import { relative } from './engine/movement.js'
@@ -29,10 +30,11 @@ const draw = makeStage($('fighters'))
 for (const item of document.querySelectorAll('[data-icon]')) item.outerHTML = icon(item.dataset.icon)
 
 let index, data, session, reader, controls, drills, policy
-let initialCrests = 0, disposeInspector
+let initialCrests = 0, dummyJab = false, disposeInspector
 const characterKey = 'sf-sim.character'
 let choice = 0, free = true, paused = false
 const clock = new FrameClock()
+const inputs = new Buttons()
 let audio, sound = false, dir = 5, tick = 0, speed = 1
 let historyFrame = -1, lastStats, boxes = false
 
@@ -72,7 +74,7 @@ function reset() {
 function setup() {
   const drill = drills[choice]
   lastStats = null
-  session = new Session(data.moves, free ? [] : drill.route, {...policy,initialCrests}, $('condition').value, data.movement)
+  session = new Session(data.moves, free ? [] : drill.route, {...policy,initialCrests,jab:free && data.character==='Ingrid' && dummyJab}, $('condition').value, data.movement)
   $('crests').hidden = data.character!=='Ingrid'
   $('guided').setAttribute('aria-pressed', !free)
   $('free').setAttribute('aria-pressed', free)
@@ -126,6 +128,12 @@ function feedback() {
     return t(hit.action.guard ? 'Cross-up blocked' : 'Cross-up')
   }
   if (demo) return ''
+  const {last,frame} = session
+  if (last?.move.absorbed?.length && frame>=last.start+last.move.absorbed[0]-1 && frame<last.end) {
+    const n = last.move.absorbed.filter(f=>frame>=last.start+f-1).length
+    if (last.move.impact) return t('Armor · {}/2',n)
+    return t(last.move.veil ? 'Counter triggered' : 'Parried')
+  }
   if (result) {
     switch (result.kind) {
       case 'early': return t('{}f early',result.by)
@@ -172,7 +180,13 @@ function render() {
     $('hits').innerHTML = hits ? '<b>'+hits+' '+t(hits===1?'HIT':'HITS')+'</b>'+damage+' '+t('DMG') : ''
     $('life').style.width = Math.max(0,100-damage/100)+'%'
   }
-  for (const [i,bar] of [...$('drive').children].entries()) bar.classList.toggle('spent',i>=session.drive)
+  const drive = session.displayedDrive
+  for (const [i,bar] of [...$('drive').children].entries()) {
+    const fill = Math.min(1,Math.max(0,drive-i))
+    bar.classList.toggle('spent',fill===0)
+    const partial = fill>0 && fill<1 ? 'linear-gradient(to right,var(--side) '+(fill*100)+'%,#d6d7ce 0)' : ''
+    if (bar.style.background!==partial) bar.style.background = partial
+  }
   if (!$('crests').hidden) {
     const n = session.crests
     const label = t('Sun Crests')+' '+n+'/4'
@@ -275,6 +289,14 @@ function options() {
   openDialog('Training settings',settings(index,data))
   $('language').onchange = e => changeLanguage(e.target.value)
   $('fighter').onchange = e => changeCharacter(e.target.value)
+  if ($('dummy-jab')) {
+    $('dummy-jab').checked = dummyJab
+    $('dummy-jab').onchange = e => {
+      dummyJab = e.target.checked
+      setup()
+      dialog.close()
+    }
+  }
   if ($('initial-crests')) {
     $('initial-crests').value = initialCrests
     $('initial-crests').onchange = e => {
@@ -345,6 +367,7 @@ function connect() {
     show()
   }
   controls = bindInputs({
+    hasSystemMoves:()=>!!data.moves.HPHK,
     onDirection(value,stamp) {
       sync(stamp)
       dir = value
@@ -354,7 +377,9 @@ function connect() {
     },
     onState(value,buttons,stamp) {
       sync(stamp)
-      if (session.last?.held && !buttons.includes('LP')) session.last.held = false
+      inputs.update(buttons)
+      const hold = session.last?.move.parry ? ['MP','MK'] : ['LP']
+      if (session.last?.held && !hold.every(b=>buttons.includes(b))) session.last.held = false
       if (session.demo && buttons.length) reset()
       if (!session.demo) {
         meter.push(value,buttons,tick)
@@ -362,9 +387,7 @@ function connect() {
     },
     onAttack(button,stamp) {
       sync(stamp)
-      if (button === 'DR' && ![5,6].includes(relative(dir,session.body.facing))) {
-        session.notice = {kind:'release'}
-      } else session.press(button === 'DR' ? button : reader.press(button,tick),button==='LP')
+      inputs.press(session,reader,button,tick)
       render()
     },
     onCommand(code) {
@@ -427,7 +450,7 @@ function connect() {
     openDialog('Move list',moveTable(data), true)
     if (data.reference) disposeInspector = bindInspector(data)
   }
-  $('help').onclick = () => openDialog('Controls',help())
+  $('help').onclick = () => openDialog('Controls',help(data.character))
   $('close').onclick = () => dialog.close()
   dialog.onclick = e => { if (e.target === dialog) dialog.close() }
   dialog.onclose = () => {
@@ -446,7 +469,12 @@ async function json(url) {
 async function loadVersion(version,fighter=data.character.toLowerCase()) {
   if (!index.versions.includes(version)) throw new Error(t('Unlisted data version'))
   if (!roster.includes(fighter)) throw new Error('Unknown character')
-  const next = characterData(await json('./data/'+fighter+'/'+version+'.json'))
+  const [source,gallery] = await Promise.all([
+    json('./data/'+fighter+'/'+version+'.json'),
+    fighter==='ingrid' ? json('./data/ingrid/gallery.json').catch(()=>null) : null
+  ])
+  const next = characterData(source)
+  next.gallery = gallery
   if (data?.character!==next.character) choice = initialCrests = 0
   data = next
   drills = data.drills

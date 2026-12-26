@@ -3,7 +3,7 @@
 Both snapshots use the [October FAT revision](https://github.com/D4RKONION/FAT/blob/a8101eb02d079971ef7e194ac299b6b1bfcfe7c2/src/js/constants/framedata/SF6FrameData.json) and [Shoryu’s jump height](https://shoryu.site/character/ingrid). The SHA-256 in each file covers the entire upstream JSON. The gallery and these measurements have different dates and groupings. See [the comparison](../../docs/ingrid.md).
 
 - `reference` contains 73 named inputs and variants. Conditional text such as `5(17)10` keeps the original frame notation. A missing value remains null or absent. A target row describes the follow-up and can also have a combined damage field. A reference row alone does not enable an action.
-- `moves` schedules 18 normals, four command normals, three Sun Shots, light and medium Sun Rise, and three nested target follow-ups. The trainer separately constructs crest-dependent attacks from reference rows.
+- `moves` schedules 18 normals, four command normals, three Sun Shots, light and medium Sun Rise, and three nested target follow-ups. The trainer separately builds [crest-dependent attacks](../../src/engine/crests.js), [throws and system actions](../../src/engine/ingrid-actions.js) from the reference rows.
 - `movement` holds world distances in the source units. Jump preparation, airtime, landing and dash durations count simulation ticks.
 
 ## Assumptions
@@ -15,6 +15,10 @@ The importer uses the lower bound of variable reach as a first-contact estimate.
 The target field `confirm` is the opener's window. `specialConfirm` measures a separate cancel opportunity on the follow-up. For Pretty Heel Kick the source reports 43–44 frames across both hits. Subtracting the modeled interval from the first contact to the second gives 16–17 frames. The model uses 16. For Luminous Uppercut it uses the listed 22-frame second-hit window. The primary knockdown value assumes a grounded target.
 
 [Shoryu](https://shoryu.site/character/ingrid) gives heavy Sun Rise three active windows on block and an additional conditional hit. The fourth hit's exact contact timing is unresolved, so the reference preserves the complete 1,300 damage breakdown without assigning it to three hits.
+
+## Gallery links
+
+[gallery.json](gallery.json) contains the reference date, original links and associated input IDs. Run `node scripts/ingrid-gallery.js` to check all mappings offline. Use `node scripts/ingrid-gallery.js --refresh` to compare labels with the public HTML page and regenerate the links. Review the mapping when labels or variants change. Neither command requests any clips.
 
 ## Verify or update
 

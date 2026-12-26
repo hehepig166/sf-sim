@@ -36,32 +36,37 @@ export function extendCharge(a,frame) {
   }
 }
 
+function expand(field) {
+  return String(field).split('*').flatMap(part=>{
+    const [value,n=1] = part.split('x').map(Number)
+    return Array(n).fill(value)
+  })
+}
+
 // Only the overall active span and per-hit properties are published for
 // these bursts. Spread the contact opportunities over the span as a model.
 function flare(row,cost,airborne=false) {
   const {startup,active,total,recovery,block} = row
-  const parts = typeof row.damage==='number' ? [row.damage] : String(row.damage)
-    .match(/\((.+)\)/)[1].split('*').flatMap(term=>{
-      const [damage,n=1] = term.split('x').map(Number)
-      return Array(n).fill(damage)
-    })
-  const stops = String(row.hitstop).split('*').map(Number)
+  const parts = typeof row.damage==='number' ? [row.damage] : expand(row.damage.match(/\((.+)\)/)[1])
+  const stops = expand(row.hitstop)
+  const blockStuns = expand(String(row.blockstun).split(' ')[0])
   const range = [1.76,2.06,2.34][cost]
   const move = {
     name:row.name,burst:true,cost,range,startup,active,recovery,total,block,
+    driveCost:row.driveGain<0 ? -row.driveGain/10000 : 0,
     knockdown:parseInt(String(row.hit).split('+')[1]),hit:null,starterPenalty:30,
     damage:parts.reduce((a,b)=>a+b),hitstop:stops[0]
   }
   if (airborne) {
-    const [,forward,neutral] = /^(\d+)\((\d+)\)/.exec(row.recovery)
+    const [,forward,neutral=forward] = /^(\d+)(?:\((\d+)\))?/.exec(row.recovery)
     Object.assign(move,{airborne,hover:8,landingRecovery:+forward,neutralRecovery:+neutral,
       blockstun:parseInt(row.blockstun),recovery:null,starterPenalty:cost===2 ? 30 : 20})
   }
-  if (cost) {
+  if (parts.length>1) {
     move.hits=parts.map((damage,i) => {
       const from = Math.floor(i*active/parts.length)
       return {startup:startup+from,active:Math.floor((i+1)*active/parts.length)-from,
-        hitstop:stops[i],damage,blockstun:parseInt(String(row.blockstun).split('*')[i])}
+        hitstop:stops[i],damage,blockstun:blockStuns[i]}
     })
   }
   return move
@@ -74,10 +79,15 @@ export function sunFlareMoves(reference) {
   const heavy = {...medium,name:'HP Sun Flare',variants:[
     flare(row('214HP (1 stock)'),1),flare(row('214HP (2 stock)'),2)
   ]}
+  const od = {...flare(row('214PP'),0),variants:[
+    flare(row('214PP (1 stock)'),1),flare(row('214PP (2 stock)'),2)
+  ],air:{...flare(row('214PP (air)'),0,true),variants:[
+    flare(row('214PP (air 1 stock)'),1,true),flare(row('214PP (air 2 stock)'),2,true)
+  ]}}
   const build = {name:row('214LP').name,charge:true,total:48,startup:48,active:0,recovery:1,damage:0}
   return {
     '214LP':{...build,air:{...build,airborne:true,hover:13,name:row('214LP (air)').name}},
-    '214MP':{...medium,air},
+    '214MP':{...medium,air},'214PP':od,
     '214HP':{...heavy,air:{...air,name:'HP Solar Burst',variants:[
       flare(row('214HP (air 1 stock)'),1,true),flare(row('214HP (air 2 stock)'),2,true)
     ]}}

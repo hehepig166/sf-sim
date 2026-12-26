@@ -5,6 +5,11 @@ export function setLanguage(value) {
 }
 
 const zh = {
+  'Dummy jabs during defense':'防守练习时木桩出轻拳',
+  'The dummy jabs on frame 10 against a parry or Sun Veil, and on frames 10 and 22 against Drive Impact.':'格挡或日光帷幕时，木桩在第 10 帧出轻拳。斗气迸放时，木桩在第 10 和 22 帧出轻拳。',
+  'Counter triggered':'触发反击',Parried:'格挡成功','Armor · {}/2':'霸体 · {}/2',
+  throwing:'投技中',captured:'被投',crumple:'崩溃',evade:'闪避',parry:'格挡',
+  'Need {} Drive bars':'需要 {} 格斗气', 'Hold forward, down or back':'请按住前、下或后方向键',
   INGRID:'英格丽德', Ingrid:'英格丽德', Character:'角色', 'Change character':'切换角色',
   'Sun Crests':'太阳纹章', 'Starting crests':'初始太阳纹章', charge:'蓄力',
   'Changing character, crests or frame data resets practice.':'切换角色、初始纹章或帧数数据版本会重置练习。',
@@ -133,6 +138,7 @@ export function pageTranslator(root) {
 
 const messages = {
   airWindow:'Solar Burst · Neutral or forward jump, F{}',
+  driveLow:'Need {} Drive bars',vanishDirection:'Hold forward, down or back',
   driveEmpty:'Drive empty · Reset to refill', noCancel:'No Drive cancel here',
   release:'Drive cancel · Release down or back', whiff:'Whiff · Out of range',
   unsupported:'{} is outside this move set', recovering:'Recovering · {}f left at press',

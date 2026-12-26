@@ -1,6 +1,7 @@
 // Original practice geometry, in world units. y is negative above the floor.
 // A contact is an overlap of a live strike and a vulnerable region. Pushboxes
 // constrain position independently. No coordinates depend on canvas dimensions.
+import { vanishOffset } from './ingrid-actions.js'
 import { shotBox } from './sun-shot.js'
 import { samplePose } from '../motion/index.js'
 import { reach, stage } from './movement.js'
@@ -27,7 +28,11 @@ export function pushbox(x,y) {
 
 function approach(pose,progress) {
   const {move} = pose
-  if (move.airborne || move.projectile || move.charge || move.burst) return 0
+  if (move.impact) {
+    const u = Math.max(0,Math.min(1,(progress-.15)/.17,(.86-progress)/.23))
+    return (move.step ?? 54)*u*u*(3-2*u)
+  }
+  if (move.grab || move.passive || move.vanish || move.veil || move.airborne || move.projectile || move.charge || move.burst) return 0
   const [tip] = samplePose({...pose,progress:.4,moveTick:move.startup}).contact
   // Keep the tip near the measured front edge without moving the stance
   // toward an opponent. This offset is identical on contact and whiff.
@@ -42,12 +47,13 @@ export function attackFrame(body,id,move,t,progress=progressAt(move,t)) {
   const {facing,heading,character} = body
   const pose = {pose:id,move,character,moveTick:t,airborne:move.airborne,target:move.target,direction:heading}
   if (move.hover && body.y===0 && body.pose!=='land') pose.airborne = false
-  const arc = move.airborneFrames || move.riseFrames ? riseOffset(id,move,t) : {x:0,y:0}
+  const arc = move.vanish ? vanishOffset(move,t) : move.airborneFrames || move.riseFrames ? riseOffset(id,move,t) : {x:0,y:0}
   const x = body.x+facing*approach(pose,progress)
   const y = 0-body.y-arc.y
   const actor = {...pose,x,y,facing,progress}
   const index = activeIndex(move,t)
   const attacks = []
+  if (move.passive) return {actor,attacks,index:-1}
   if (move.sunShot) {
     const shot = shotBox(body,id,t-move.startup)
     if (shot) attacks.push(shot)
@@ -60,6 +66,10 @@ export function attackFrame(body,id,move,t,progress=progressAt(move,t)) {
   const at = (...coords) => worldBox(x,y,facing,...coords)
   const window = move.hits?.[index]
   const limit = reach(window?.range!=null ? window : move)-guard-(x-body.x)*facing
+  if (move.grab) {
+    attacks.push({...at(28,-185,limit,-75),grab:true})
+    return {actor,attacks,index}
+  }
   if (move.burst) {
     attacks.push(at(Math.min(72,tip-45),height-46,limit,height+(move.airborne ? 196 : 46)))
     return {actor,attacks,index}
@@ -77,7 +87,9 @@ export function attackFrame(body,id,move,t,progress=progressAt(move,t)) {
 
 // The uppercut's protection applies only against incoming air strikes.
 // Include attack extensions on the exposed forearms and legs of the moving rig.
-export function movingHurtboxes(actor,move,t,airStrike=false) {
+export function movingHurtboxes(actor,move=actor.move,t=actor.moveTick,airStrike=false) {
+  const interval = move?.invulnerable
+  if (interval && t>=interval[0] && t<=interval[1]) return []
   const protectedOn = move?.antiAirFrames
   if (airStrike && protectedOn && t>=protectedOn[0] && t<=protectedOn[1]) return []
   const {x,y,facing} = actor
@@ -87,10 +99,15 @@ export function movingHurtboxes(actor,move,t,airStrike=false) {
     return worldBox(x,y,facing,Math.min(a[0],b[0])-r,Math.min(a[1],b[1])-r,
       Math.max(a[0],b[0])+r,Math.min(-1,Math.max(a[1],b[1])+r))
   }
-  return [cover(p.head,p.head,24),cover(p.hip,p.collar,21),
+  const boxes = [cover(p.head,p.head,24),cover(p.hip,p.collar,21),
     cover(p.frontElbow,p.frontFist,12),cover(p.rearElbow,p.rearFist,12),
     cover(p.hip,p.frontKnee,11),cover(p.hip,p.rearKnee,11),
     cover(p.frontKnee,p.frontAnkle,10),cover(p.rearKnee,p.rearAnkle,10)]
+  if (actor.character==='ingrid') {
+    boxes.push(cover(p.frontShoulder,p.frontElbow,10),cover(p.rearShoulder,p.rearElbow,10),
+      cover(p.frontAnkle,p.frontToe,8),cover(p.rearAnkle,p.rearToe,8))
+  }
+  return boxes
 }
 
 export function collision(body,id,move,t,defender) {
@@ -100,6 +117,11 @@ export function collision(body,id,move,t,defender) {
   const {attacks,index} = attackFrame(body,id,move,t)
   const side = Math.sign(body.foe-body.x) || body.facing
   const crossUp = side!==body.facing
+  // Grabs test the opposing body, never an outstretched limb or a jumping target.
+  if (move.grab) {
+    if (index<0 || crossUp || defender?.actor.airborne || defender?.actor.y<0 || Math.abs(body.foe-body.x)>reach(move)) return
+    return {index,tick:t,side,crossUp}
+  }
   const target = defender
     ? movingHurtboxes(defender.actor,defender.move,defender.tick,move.airborne)
     : hurtboxes(body.foe,0,-side)

@@ -1,6 +1,8 @@
+import { jabPhase, actionTick } from './track.js'
 import { defenderPhase, phase } from './timing.js'
 
 export function supports(outcome,id) {
+  if (['HPHK','LPLK','4LPLK','MPMK','4KKK','22K','22KK'].includes(id)) return outcome!=='rush'
   if (outcome === 'rush') return id.length === 3 && id !== '2HK'
   if (outcome !== 'counter' && outcome !== 'punish') return true
   return id.length === 3 && id !== '2HK' && !(id === '5HK' && outcome === 'punish')
@@ -26,7 +28,7 @@ export function totals(actions, frame) {
   let hits = 0, moves = 0, damage = 0, penalty = 0, rushed = false
   for (const [i,a] of actions.entries()) {
     if (a.start > frame) break
-    if (a.move.charge) {
+    if (a.move.charge || a.move.passive) {
       hits = moves = damage = 0
       rushed = false
       continue
@@ -38,7 +40,7 @@ export function totals(actions, frame) {
     }
     if (!moves) penalty = a.move.starterPenalty
     if (a.transition === 'rush') rushed = true
-    const scale = moves === 0 ? (['counter','punish'].includes(a.outcome) ? 120 : 100)
+    const scale = moves === 0 ? (!a.move.grab && ['counter','punish'].includes(a.outcome) ? 120 : 100)
       : Math.max(10,moves === 1 ? 100-penalty : 100-moves*10-(penalty ? 10 : 0))
     for (const e of contacts(actions,i)) {
       if (e.frame > frame) break
@@ -50,15 +52,24 @@ export function totals(actions, frame) {
   return { hits, damage }
 }
 
+export function dummyState(actor,impact,frame) {
+  const state = defenderPhase(impact?.action,frame)
+  if (state==='idle' && actor?.move.jabs) {
+    const jab = jabPhase(actor.move,actionTick(actor,frame))
+    if (jab) return jab
+  }
+  return {phase:state,left:impact ? Math.max(0,impact.event.until-frame) : 0}
+}
+
 export function inspect(actions, frame) {
   const actor = actions.findLast(a => a.start <= frame)
   const impact = lastImpact(actions,frame)
   const attacker = phase(actor,frame)
-  const defender = defenderPhase(impact?.action,frame)
+  const cpu = dummyState(actor,impact,frame)
   return {
-    frame, move:attacker === 'idle' ? null : actor.id, attacker, defender,
+    frame, move:attacker === 'idle' ? null : actor.id, attacker, defender:cpu.phase,
     readyIn:actor ? Math.max(0,(actor.rush?.ready ?? actor.end)-frame) : 0,
-    dummyReadyIn:impact ? Math.max(0,impact.event.until-frame) : 0,
+    dummyReadyIn:cpu.left,
     ...totals(actions,frame)
   }
 }

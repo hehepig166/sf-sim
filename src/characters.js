@@ -1,4 +1,5 @@
 import { drills, policy } from './drills.js'
+import { ingridActions } from './engine/ingrid-actions.js'
 import { sunFlareMoves } from './engine/crests.js'
 
 const ingridDrills = [
@@ -22,8 +23,8 @@ export function characterData(source) {
   if (character!=='ingrid') throw new Error('Unknown character')
   return {
     ...base,drills:ingridDrills,
-    policy:{...policy,commandNormals:['6MP','6HP','4MK','4HP'], motions:['236P','236K','214P']},
-    moves:{...source.moves,...sunFlareMoves(source.reference),
+    policy:{...policy,commandNormals:['6MP','6HP','4MK','4HP'], motions:['236P','236K','214P','22K']},
+    moves:{...source.moves,...sunFlareMoves(source.reference),...ingridActions(source.reference),
       '236LP':{...source.moves['236LP'],sunShot:true},
       '236MP':{...source.moves['236MP'],sunShot:true},
       '236HP':{...source.moves['236HP'],sunShot:true},

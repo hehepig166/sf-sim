@@ -8,7 +8,8 @@
 | [4. Contact](contact.md) | Both action clocks, counter bonuses, block recovery, chains and damage | Checked against example totals and public observations |
 | [5. Route audit](routes.md) | Combo evidence, recovery skipped, target branches and Drive cancels | Published examples and explicit estimates |
 | [6. Spacing and collision](collision.md) | Hitbox references, jab pushback, cross-ups, Shoryuken and a comparison plan | Original geometry checked against selected examples |
-| [7. Ingrid](ingrid.md) | Clip groups, measured variants, Sun Crests and comparison routes | 38 modeled entries and 35 reference-only entries |
+| [7. Ingrid](ingrid.md) | Clip groups, measured variants, Sun Crests and comparison routes | 53 modeled entries and 20 reference-only entries |
+| [8. Ingrid system moves](ingrid-system.md) | Throws, Drive Impact, counter windows and conditional attacks | Timing comparisons and missing observations |
 
 ## One drill, from button to damage
 

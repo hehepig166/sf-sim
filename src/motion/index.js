@@ -186,6 +186,11 @@ function motion(pose, t, ready, direction) {
       : target([23,-86], 31, [117,-153], [67,-119], [94,-9], [-68,-32,.91])
     return sequence(t, [[0,ready], [.12,compressed], [.4,surge], [.73,brake], [1,ready]])
   }
+  if (pose === 'captured') {
+    const curl = target([1,-112], 22, [73,-178], [68,-145], [34,-48,.6], [-54,-58,.98])
+    const fall = target([0,-114], -4, [81,-138], [-84,-136], [51,-16,.5], [-27,-13,.32])
+    return sequence(t, [[0,reaction(ready)], [.25,curl], [.52,curl], [.82,fall], [1,fall]])
+  }
   if (pose === 'knockdown') {
     const fall = target([4,-93], -53, [44,-132], [-44,-85], [95,-57,.32], [9,-36,.8])
     const rise = target([-20,-51], -19, [57,-101], [-98,-19], [51,-9], [-74,-18,.53])
@@ -265,13 +270,33 @@ export function samplePose({ pose = 'idle', time = 0, progress = 0, crouch = fal
     : pose.startsWith('623') || (pose.length === 3 && pose.endsWith('HP'))
   // The overhead rotates its elbow over the shoulder at full extension.
   const overhand = !isIngrid && pose === '6MP' && progress >= .125 && progress < .6
-  const contact = pose.endsWith('K') ? frontToe : rearPunch ? p.rearFist : p.frontFist
+  const contact = pose.endsWith('LPLK') || move?.veil ? p.frontFist : pose.endsWith('K') ? frontToe : rearPunch ? p.rearFist : p.frontFist
   return {
     ...p, head, collar: [cx,cy], frontShoulder, rearShoulder, frontToe, rearToe, contact,
     frontElbow: hinge(frontShoulder, p.frontFist, 53, overhand ? -1 : 1),
     rearElbow: hinge(rearShoulder, p.rearFist, 53, 1),
     frontKnee: hinge(p.hip, p.frontAnkle, 66, -1),
     rearKnee: hinge(p.hip, p.rearAnkle, 66, -1)
+  }
+}
+
+// Pivot the articulated dummy around the hips. Ease the last few frames onto
+// the same prone pose that starts the wake-up animation.
+function carryPose(p,carry,facing) {
+  const {rotation,q,lift} = carry
+  const c = Math.cos(rotation), s = Math.sin(rotation)*facing
+  const mix = ease(Math.max(0,Math.min(1,(q-.72)/.16)))
+  const rest = mix ? samplePose({pose:'knockdown',progress:.55}) : null
+  const [x,y] = p.hip
+  const drop = 86 * ease(Math.max(0,Math.min(1,(q-.66)/.18)))
+  for (const key of Object.keys(p)) {
+    if (!Array.isArray(p[key])) continue
+    const dx = p[key][0]-x, dy = p[key][1]-y
+    const u = x+c*dx-s*dy, v = y+drop-lift+s*dx+c*dy
+    // The back throw leaves the target lying with the opposite facing.
+    const sign = rotation*facing>0 ? -1 : 1
+    p[key] = [u*(1-mix)+(rest ? sign*rest[key][0]*mix : 0),
+      Math.min(-4,v*(1-mix)+(rest ? rest[key][1]*mix : 0))]
   }
 }
 
@@ -292,6 +317,7 @@ export function drawFighter(ctx, {
   x = 0, y = 0, scale = 1, facing = 1, color = '#262622', paper = '#f7f5ed', ...options
 } = {}) {
   const p = samplePose(options)
+  if (options.carry) carryPose(p,options.carry,facing)
   ctx.save()
   ctx.translate(x, y)
   ctx.scale(scale * facing, scale)

@@ -1,3 +1,5 @@
+import { dummyJab, defenseAt } from '../engine/defense.js'
+import { throwPose } from '../engine/ingrid-actions.js'
 import { shotBox } from '../engine/sun-shot.js'
 import { lastImpact } from '../engine/contact.js'
 import { attackFrame, hurtboxes, movingHurtboxes, pushbox, overlaps } from '../engine/geometry.js'
@@ -64,14 +66,28 @@ export function outline(ctx,rect,color) {
 }
 
 function drawBoxes(ctx,p,actor,attacks,foe,stunned) {
-  const target = foe.pose==='knockdown' && foe.progress>0 ? [] : hurtboxes(foe.x,foe.y,foe.facing)
-  for (const b of [pushbox(p.x,actor.y),pushbox(p.foe,foe.y)]) outline(ctx,b,'#717480')
+  const target = foe.carry || foe.pose==='knockdown' && foe.progress>0 ? []
+    : foe.pose==='5LP' ? movingHurtboxes(foe) : hurtboxes(foe.x,foe.y,foe.facing)
+  outline(ctx,pushbox(p.x,actor.y),'#717480')
+  if (!foe.carry) outline(ctx,pushbox(p.foe,foe.y),'#717480')
   for (const b of movingHurtboxes(actor)) {
-    outline(ctx,b,'#1676cc')
+    outline(ctx,b,defenseColor(actor))
   }
   for (const b of target) outline(ctx,b,'#1676cc')
   const behind = (p.foe-p.x)*p.facing<0
-  for (const b of attacks) outline(ctx,b,stunned && !!b.rear===behind && target.some(h=>overlaps(h,b)) ? '#ea8600' : '#d51e42')
+  for (const b of attacks) outline(ctx,b,b.grab ? '#8a48bc' : stunned && !!b.rear===behind && target.some(h=>overlaps(h,b)) ? '#ea8600' : '#d51e42')
+}
+
+export function defenseColor(actor) {
+  const {move,moveTick:t} = actor
+  const defense = move && defenseAt(move,t)
+  if (defense) return defense==='armor' ? '#bc7100' : '#188073'
+  return '#1676cc'
+}
+
+export function grabbedDummy(action,frame) {
+  const carry = throwPose(action,frame)
+  return {x:carry.foe,y:0,facing:-action.grabRoot.facing,pose:'captured',progress:carry.q,carry}
 }
 
 export function makeStage(canvas) {
@@ -128,7 +144,18 @@ export function makeStage(canvas) {
     const u = lift ? clamp(age/(lift[1]-lift[0]+8)) : 0
     const foe = {x:p.foe,y:-4*u*(1-u)*135,facing:-(Math.sign(p.foe-p.x) || p.facing),
       pose:struck ? (hit.guard ? 'block' : down ? 'knockdown' : 'hit') : 'idle', progress:reaction}
-    shadow(ctx,player.x,112+player.y*.21)
+    const jab = !struck && a?.move.jabs ? dummyJab(p,actionTick(a,frame),a.move) : null
+    if (jab) Object.assign(foe,jab.actor)
+    if (struck && hit.grabRoot) {
+      if (frame<hit.end) Object.assign(foe,grabbedDummy(hit,frame))
+      else foe.progress = .62+.38*clamp((frame-hit.end)/hit.advantage)
+    }
+    if (struck && hit.crumple) {
+      foe.pose = 'knockdown'
+      foe.progress = .12*ease(age/(hit.end-hit.contact-event.stop))+.88*ease((frame-hit.end)/hit.advantage)
+    }
+    const foot = player.move?.impact ? player.x+player.facing*samplePose(player).rearAnkle[0] : player.x
+    shadow(ctx,foot,112+player.y*.21)
     shadow(ctx,p.foe,112+foe.y*.21)
     drawFighter(ctx,{...foe,time:time+.53,color:'#c43d22'})
     drawFighter(ctx,{...player,time,color:'#222320'})
@@ -164,6 +191,7 @@ export function makeStage(canvas) {
       ctx.strokeStyle = '#232420'
       ctx.stroke()
     }
+    if (boxes && jab) for (const rect of jab.attacks) outline(ctx,rect,'#c4431e')
     if (boxes) drawBoxes(ctx,p,player,a?.move.sunShot ? [] : shape.attacks,foe,struck && hit===a && age<=0)
     // At very wide separation on a narrow display, keep the player visible.
     const screenX = center+p.foe*scale

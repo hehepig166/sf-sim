@@ -201,7 +201,7 @@ test('the indexed measurements distinguish data-only rows and every inspectable 
           }
         }
       }
-      assert.equal(count,38)
+      assert.equal(count,53)
     }
   } finally { setLanguage('en') }
 })

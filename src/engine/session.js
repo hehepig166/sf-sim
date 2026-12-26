@@ -1,3 +1,5 @@
+import { probeDefense } from './defense.js'
+import { passiveAction } from './ingrid-actions.js'
 import { cancelWindow, nextWindow, preview, strike } from './timing.js'
 import { supports } from './contact.js'
 import { targetFor } from './targets.js'
@@ -23,6 +25,21 @@ export class Session {
     this.body = this.movement && new Movement(this.movement)
     this.drive = 6
     this.clearRun(this.policy.initialCrests ?? 0)
+  }
+
+  // Scrubbing an attempt must also undo spending later in the recording.
+  get displayedDrive() {
+    if (!this.demo) return this.drive
+    let balance = this.drive
+    for (const a of this.actions) {
+      if (a.press>this.frame) balance += a.move.driveCost ?? 0
+      if (a.rush?.press>this.frame) balance += 3
+      if (a.move.parry) {
+        const first = a.start+this.moves[a.id].active
+        balance += .025*Math.max(0,a.recovery-Math.max(first,this.frame+1))
+      }
+    }
+    return Math.round(balance*1000)/1000
   }
 
   get crests() {
@@ -98,7 +115,7 @@ export class Session {
     const event = prev.events.findLast(e => e.frame < start)
     event.until += 9
     prev.defenderEnd = event.until
-    prev.rush = {start,moveAt:start+9,ready:start+18,end:start+33}
+    prev.rush = {start,press:this.frame,moveAt:start+9,ready:start+18,end:start+33}
     this.drive -= 3
     this.notice = null
   }
@@ -111,6 +128,13 @@ export class Session {
     }
     if (this.last && this.frame < this.finish+30) ++this.frame
     extendCharge(this.last,this.frame)
+    const parry = this.last
+    if (parry?.move.parry && parry.held && this.frame===parry.recovery && this.drive>=.025) {
+      this.drive = Math.round((this.drive-.025)*1000)/1000
+      parry.recovery++
+      parry.end++
+      parry.move = {...parry.move,active:parry.move.active+1,total:parry.move.total+1}
+    }
     if (this.body) {
       stepWorld(this.body,this.actions,this.frame,this.locked)
       if (this.last && this.frame <= this.finish) this.path[this.frame] = this.body.snapshot()
@@ -135,6 +159,7 @@ export class Session {
     this.notice = null
     const body = this.body
     if (body?.locked && !body.airborne && !(body.pose === 'land' && this.last?.move.airborne)) return
+    if (body?.airborne && ['HPHK','LPLK','4LPLK','MPMK','4KKK','6KKK','2KKK','22K','22KK'].includes(input)) return
     const airCast = body?.airborne && this.moves[input]?.air
     if (airCast) {
       const age = body.jump.age+1
@@ -186,9 +211,9 @@ export class Session {
         if (frame < prev.rush.ready-policy.linkBuffer) return false
         start = Math.max(frame,prev.rush.ready)
         transition = 'rush'
-        enhanced = id.length === 3
+        enhanced = id.length === 3 && !move.veil
       } else {
-        const c = target?.window ?? cancelWindow(prev,{...move,special:id.length>3},policy,frame)
+        const c = target?.window ?? cancelWindow(prev,{...move,special:!move.grab && !move.parry && (id.length>3 || !!move.veil)},policy,frame)
         if (c && frame >= c.open && frame <= c.close) {
           start = Math.max(frame,c.ready)
           transition = c.kind
@@ -200,11 +225,26 @@ export class Session {
           return false
         }
       }
-      if (!prev.move.charge) outcome = prev.guard ? prev.outcome : 'hit'
+      if (prev.events.length && prev.outcome!=='whiff') outcome = prev.guard ? prev.outcome : 'hit'
     }
-    if ((!prev || prev.move.charge) && !supports(outcome,id)) {
+    if ((!prev?.events.length || prev.outcome==='whiff') && !supports(outcome,id)) {
       this.notice = {kind:'normalOnly',id}
       return false
+    }
+    if (move.driveCost>this.drive) {
+      this.notice = {kind:'driveLow',frames:move.driveCost}
+      return false
+    }
+    // Limit the impact step in close quarters, with the same offset throughout freeze.
+    if (move.impact && body) move = {...move,step:Math.min(54,Math.max(-114,body.gap-276))}
+    if (body && policy.jab && !prev && (move.impact || move.parry || move.veil)) {
+      move = probeDefense(body,id,move)
+    }
+    if (move.passive) {
+      this.drive -= move.driveCost ?? 0
+      this.actions.push(passiveAction(id,move,start,frame,held))
+      if (body) this.path[frame] = body.snapshot()
+      return true
     }
     if (airCast) {
       if (body.jump.attacked) return false
@@ -240,19 +280,24 @@ export class Session {
       const side = options.contacts?.[0].side ?? body?.facing ?? 1
       outcome = side === (outcome==='left' ? -1 : 1) ? 'block' : 'hit'
     }
-    if (prev && !prev.move.charge && outcome !== 'whiff') {
+    if (prev?.events.length && prev.outcome!=='whiff' && outcome !== 'whiff') {
       const prior = prev.events.findLast(e => e.frame < start)
       const gap = start+(options.contacts?.[0].tick ?? move.startup)-1+(options.flight ?? 0)-(prior?.until ?? 0)
-      if (prev.knockdown && gap < 0 && transition!=='target') {
+      if (move.grab) {
+        // A grounded throw cannot catch the dummy during stun or wake-up protection.
+        if (gap<2) outcome = 'whiff'
+      } else if (prev.knockdown && gap < 0 && transition!=='target') {
         this.notice = {kind:'down'}
         return false
       }
-      if (gap >= 0) {
+      if (gap >= 0 && !move.grab) {
         if (!prev.guard) outcome = 'block'
         this.notice = {kind:'guarded',frames:gap+1}
       }
     }
     const action = strike(moves,id,start,frame,outcome,options)
+    this.drive -= move.driveCost ?? 0
+    if (body && action.move.throwConnected) action.grabRoot = body.snapshot()
     if (body && move.airborne) body.jump.attacked = true
     if (options.shotRoot) action.shotRoot = options.shotRoot
     if (body && move.projectile) action.events[0].side = body.facing

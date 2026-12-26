@@ -38,15 +38,18 @@ Blue, yellow and red mean light, medium and heavy. Follow arrows in sequence and
 
 ## Practicing with Ingrid
 
-- Open **Move list → In practice** to browse 38 modeled entries. Select a move to see its first active frame, then play, step or scrub its timeline. Blue marks hurtboxes, red marks attacks and gray marks the body. **All moves** also includes 35 data-only entries. Search by input, English name or the displayed Chinese name.
-- To try a charge facing right, roll **↓ ↙ ← + light punch** (214LP). Tap for one crest or hold for up to four. Heavy Sun Flare (214HP) spends up to two. Set **Training settings → Starting crests** to compare repeated attempts.
+- Open **Move list → In practice** to browse 53 modeled entries. Select a move to see its first active frame, then play, step or scrub its timeline. Blue marks hurtboxes, red marks attacks and gray marks the body. **All moves** also includes 20 data-only entries. Search by input, English name or the displayed Chinese name.
+- Press **U + J** or **G** to throw. Hold back for a side switch. **O + L** or **T** uses Drive Impact. **I + K** holds Drive Parry outside a Drive Rush cancel. **Y** with forward, down or back is a shortcut for all three kicks.
+- Turn on **Training settings → Dummy jabs during defense** in free practice. Try **↓ ↓ + kick** for Sun Veil, two kicks for OD, or hold **I + K** for parry. The dummy aims at frame 10, with a second jab at frame 22 against Drive Impact.
+- **Move list → Throws** shows both fighters. Use **Show whiff** to inspect the missed grab. Reference links open the corresponding gallery entries. See [system timings and uncertainties](docs/ingrid-system.md).
+- To try a charge facing right, roll **↓ ↙ ← + light punch** (214LP). Tap for one crest or hold for up to four. Heavy Sun Flare (214HP) spends up to two. Use two punches for OD Sun Flare or OD Solar Burst in the air. Set **Training settings → Starting crests** to compare repeated attempts.
 - For a first drill choose **Low kick into Sun Rise**. Cancel crouching medium kick into **↓ ↘ → + medium kick**. Press **B** to inspect contact in practice. See [the reference comparison and model limits](docs/ingrid.md).
 
 ## Scope and evidence
 
 Ryu has 30 input variants. Both characters have two selectable snapshots. The [December 17 version](data/ryu/2026-12-17.json) combines a pinned [FAT](https://github.com/D4RKONION/FAT) baseline with reviewed [patch changes](https://dood.gg/en/street-fighter-6/patch-notes/). The [October version](data/ryu/2026-10-22.json) remains available in Settings. See [Ryu updates](docs/sources.md#update-or-roll-back) and [Ingrid updates](data/ingrid/README.md#verify-or-update).
 
-[Route notes](docs/routes.md) distinguish public examples from inferred combinations. Walking speeds and movement durations come from the snapshots. [Collision notes](docs/collision.md) explain the original per-tick boxes, jab spacing and uppercut timing. Reach, jump contact, pushback, projectile travel, cancel edges and some Drive timings are estimates. Exact controller latency and in-game parity require matching recordings. OD attacks, supers, Denjin, full Drive and juggle rules and several specials remain outside playable practice. See [validation and remaining work](docs/README.md).
+[Route notes](docs/routes.md) distinguish public examples from inferred combinations. Walking speeds and movement durations come from the snapshots. [Collision notes](docs/collision.md) explain the original per-tick boxes, jab spacing and uppercut timing. Reach, jump contact, pushback, projectile travel, cancel edges and some Drive timings are estimates. Exact controller latency and in-game parity require matching recordings. Some OD attacks, supers, Denjin, full Drive and juggle rules and several specials remain outside playable practice. See [validation and remaining work](docs/README.md).
 
 ## Repository
 

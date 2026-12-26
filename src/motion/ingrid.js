@@ -1,6 +1,6 @@
 // Original stick-figure poses. A narrow base and an open lead hand distinguish
 // this stance. Heights and travel through the world belong to the engine.
-import { sequence, target } from './rig.js'
+import { ease, interpolate, sequence, target } from './rig.js'
 
 export function guard(low, time) {
   const breath = 2 * Math.sin(time * 4)
@@ -12,44 +12,54 @@ export function guard(low, time) {
 export const planted = target([0,-108], 9, [77,-146], [7,-125], [46,-9], [-59,-9])
 export const cushion = target([-6,-80], 18, [85,-137], [4,-113], [46,-9], [-59,-9])
 const lift = target([1,-126], 4, [81,-194], [-42,-158], [34,-22,.62], [-42,-24,.84])
+const spring = target([-2,-109], 13, [78,-161], [-8,-132], [49,-19,.49], [-57,-17,.51])
 const chamber = target([5,-127], -4, [70,-167], [-32,-122], [74,-65,.76], [-29,-9])
+const wind = target([-7,-111], 11, [66,-137], [-26,-131], [45,-9], [-59,-9])
 const draw = target([-21,-101], 2, [48,-156], [-62,-121], [48,-9], [-60,-9])
 const sweep = target([-14,-63], 13, [69,-93], [-33,-88], [45,-9], [-79,-20,.71])
+const coil = target([-8,-60], -14, [44,-128], [-54,-88], [58,-28,.4], [-79,-9])
 const turn = target([14,-122], 8, [72,-177], [-43,-139], [38,-72,.83], [-46,-39,.94])
+const reachUp = target([-1,-117], 5, [108,-179], [-29,-114], [55,-57,.87], [-46,-88,1])
 const jump = direction => target([0,-120], direction*11, [89,-155], [-54,-155],
   [54+direction*9,-60,.85], [-59,-84+direction*10,1.1])
 
 // Entries hold the contact pose, an optional windup, and a follow-through.
-// One planted foot anchors both the windup and the return to guard.
+// The shoulder can follow a planted fist without moving its contact point.
 const strikes = {
   '5LP':[target([10,-116], 20, [149,-163], [19,-154], [46,-9], [-59,-9])],
-  '5MP':[target([21,-112], 22, [160,-186], [32,-133], [61,-9], [-59,-9])],
-  '5HP':[target([59,-93], 44, [71,-106], [218,-148], [98,-9], [-47,-20,.72], -15), draw],
+  '5MP':[target([21,-112], 22, [160,-186], [32,-133], [61,-9], [-59,-9]), wind,
+    target([24,-106], 29, [160,-186], [53,-124], [61,-9], [-56,-14,.36])],
+  '5HP':[target([59,-93], 44, [71,-106], [218,-148], [98,-9], [-47,-20,.72], -15), draw,
+    target([67,-85], 47, [52,-108], [218,-148], [98,-9], [-36,-27,.82], -16)],
   '5LK':[target([25,-123], -5, [57,-194], [-55,-114], [143,-81,.24], [-22,-9]), chamber],
-  '5MK':[target([44,-129], -31, [62,-211], [-76,-131], [174,-119,.09], [2,-9]), chamber],
+  '5MK':[target([44,-129], -31, [62,-211], [-76,-131], [174,-119,.09], [2,-9]), chamber,
+    target([50,-127], -38, [53,-196], [-89,-143], [174,-119,.09], [2,-9])],
   '2LP':[target([11,-67], 27, [153,-114], [12,-104], [45,-9], [-72,-17,.55])],
   '2MP':[target([20,-71], 33, [172,-139], [1,-115], [64,-9], [-72,-17,.55]), sweep],
-  '2HP':[target([44,-67], 49, [102,-97], [211,-116], [80,-9], [-70,-23,.87], -15), sweep],
+  '2HP':[target([44,-67], 49, [102,-97], [211,-116], [80,-9], [-70,-23,.87], -15), sweep,
+    target([48,-62], 53, [94,-80], [211,-116], [80,-9], [-59,-28,.89], -17)],
   '2LK':[target([17,-63], 8, [80,-104], [-39,-83], [140,-39,.40], [-72,-9]), sweep],
-  '2MK':[target([49,-67], -23, [85,-149], [-66,-106], [170,-25,.35], [-49,-9]), sweep],
-  '2HK':[target([65,-54], -47, [35,-132], [-74,-61], [186,-18,.27], [-42,-9]), sweep],
+  '2MK':[target([49,-67], -23, [85,-149], [-66,-106], [170,-25,.35], [-49,-9]), coil],
+  '2HK':[target([65,-54], -47, [35,-132], [-74,-61], [186,-18,.27], [-42,-9]), coil,
+    target([71,-49], -53, [40,-105], [-65,-52], [186,-18,.27], [-42,-9])],
   '8LP':[target([9,-115], 18, [129,-160], [-24,-124], [65,-44,.95], [-67,-74,1.42])],
-  '8MP':[target([17,-118], 32, [158,-134], [-21,-120], [57,-83,.75], [-65,-51,1.01])],
+  '8MP':[target([17,-118], 32, [158,-134], [-21,-120], [57,-83,.75], [-65,-51,1.01]), reachUp],
   '8HP':[target([21,-112], 41, [68,-97], [123,-68], [65,-57,.81], [-75,-82,1.15], -15), turn],
   '8LK':[target([14,-108], -17, [68,-175], [-63,-104], [116,-47,.56], [-34,-64,2.44])],
-  '8MK':[target([32,-117], -19, [49,-197], [-81,-130], [150,-89,.18], [-65,-68,2.46])],
+  '8MK':[target([32,-117], -19, [49,-197], [-81,-130], [150,-89,.18], [-65,-68,2.46]), turn],
   '8HK':[target([42,-118], -34, [68,-198], [-72,-117], [173,-102,.26], [-53,-36,.93]), turn],
   '6MP':[target([24,-117], 31, [173,-184], [13,-162], [76,-9], [-49,-15,.4]),
     target([-6,-122], 2, [68,-263], [-52,-173], [46,-9], [-59,-9]),
     target([29,-101], 39, [172,-102], [-1,-153], [76,-9], [-49,-15,.4])],
-  '6HP':[target([65,-108], 45, [41,-104], [224,-157], [129,-80,.75], [-16,-9], -14), draw],
+  '6HP':[target([65,-108], 45, [41,-104], [224,-157], [129,-80,.75], [-16,-9], -14), draw,
+    target([72,-103], 49, [65,-85], [224,-157], [145,-61,.57], [-16,-9], -15)],
   '4MK':[target([31,-129], -29, [64,-206], [-82,-132], [150,-176,-.38], [17,-9]), chamber],
   '4HP':[target([6,-120], 18, [42,-116], [119,-208], [38,-9], [-64,-21,.69], -14), draw,
     target([9,-128], 8, [50,-135], [89,-262], [38,-9], [-45,-21,.69], -14)]
 }
 
 const followUps = {
-  '4MK~HP':[target([47,-100], 38, [110,-136], [203,-120], [105,-9], [-47,-22,.72], -16), draw],
+  '4MK~HP':[target([51,-100], 38, [110,-136], [203,-120], [105,-9], [-47,-22,.72], -16), draw],
   '4HP~HP':[target([36,-107], 33, [103,-106], [175,-179], [93,-9], [-50,-22,.69], -17), cushion,
     target([42,-110], 24, [96,-129], [159,-222], [93,-9], [-45,-21,.65], -18)]
 }
@@ -57,10 +67,37 @@ const followUps = {
 const high = target([17,-129], -18, [54,-207], [-89,-132], [112,-201,-.75], [-18,-9])
 const heel = target([48,-132], -38, [46,-208], [-65,-119], [168,-174,-.14], [26,-9])
 
+// Weight transfers to the trailing foot as the lead heel steps out. Lift
+// that heel only while its partner can carry the stance. Leave kicks alone.
+function step(a, b, t) {
+  const u = ease(t)
+  const p = interpolate(a,b,u)
+  const stride = b.frontAnkle[0]-a.frontAnkle[0]
+  if (a.frontAnkle[1] === -9 && b.frontAnkle[1] === -9 && Math.abs(stride)>10) {
+    const v = stride>0 ? u : 1-u
+    const arc = Math.max(0, 1-(3*v-1)**2)
+    p.frontAnkle[1] -= Math.min(17,Math.abs(stride)/2) * arc
+    p.rearAnkle[1] += (-9-p.rearAnkle[1]) * arc
+    if (p.rearAnkle[2]) p.rearAnkle[2] *= 1-arc
+  }
+  return p
+}
+
 function strike(t, ready, [hit, windup, follow = hit]) {
-  const load = windup ? [[.14,windup]] : []
-  const retract = windup === chamber ? [[.75,chamber]] : []
-  return sequence(t, [[0,ready], ...load, [.4,hit], [.6,follow], ...retract, [1,ready]])
+  if (t < .4) {
+    const end = windup ? .14 : 0
+    if (t < end) return interpolate(ready,windup,ease(t/end))
+    return step(windup ?? ready,hit,(t-end)/(.4-end))
+  }
+  if (t < .6) return interpolate(hit,follow,ease((t-.4)/.2))
+  // The knee folds before a kick lowers back into guard. Punches retract
+  // quickly, with most of the remaining recovery spent regaining balance.
+  if (windup === chamber || windup === coil) {
+    return sequence(t, [[.6,follow], [.76,windup], [1,ready]])
+  }
+  const u = (t-.6)/.4
+  if (ready.frontAnkle[1]<-9) return interpolate(follow,ready,ease(u))
+  return step(follow,ready,1-(1-u)**2)
 }
 
 const gather = target([-11,-108], 6, [35,-145], [-47,-159], [46,-9], [-59,-9])
@@ -73,6 +110,14 @@ function cast(pose, t, ready, inAir) {
   const air = p => inAir ? {...p, frontAnkle:ready.frontAnkle, rearAnkle:ready.rearAnkle} : p
   if (pose === '214LP') return sequence(t, [[0,ready], [.19,air(gather)],
     [.46,air(charge)], [.75,air(charge)], [.88,air(open)], [1,ready]])
+  if (pose === '214PP') {
+    const press = target([0,-90], 12, [55,-145], [9,-104], [65,-18,.52], [-59,-9])
+    const drive = target([48,-85], 37, [191,-142], [174,-104], [94,-9], [-46,-25,.76], 6)
+    const push = target([54,-80], 38, [197,-130], [178,-109], [94,-9], [-41,-26,.83], 6)
+    if (inAir && t>.6) return interpolate(air(push),ready,ease((t-.6)/.4))
+    return sequence(t, [[0,ready], [.14,air(draw)], [.25,air(press)], [.4,air(drive)],
+      [.6,air(push)], [.76,air(cushion)], [1,ready]])
+  }
   const blast = pose.startsWith('214')
   const heavy = pose.endsWith('HP')
   const hand = blast ? [177,-132] : heavy ? [130,-239] : [151,-136]
@@ -105,9 +150,83 @@ function rise(pose, t, ready, move, tick) {
     const extra = second && second < up ? [[second,heel]] : []
     return sequence(tick, [[start,first], ...extra, [up-4,chamber], [up,riseStart]])
   }
-  if (tick <= last) return sequence(flight, [[0,rising], [.26,vertical], [.62,tuck], [1,lift]])
+  if (tick <= last) return sequence(flight, [[0,rising], [.26,vertical], [.62,tuck], [1,spring]])
   const landing = (tick-last-1)/move.landingRecovery
   return sequence(landing, [[0,planted], [.28,cushion], [1,ready]])
+}
+
+// Step through on the rear foot before extending. From the first active tick
+// the heel stays long as the hips rotate through the kick.
+const impact = [
+  [.10,target([-26,-92], 18, [57,-141], [-58,-118], [46,-9], [-59,-9])],
+  [.18,target([16,-83], 37, [103,-123], [-37,-108], [85,-39,.41], [-59,-9])],
+  [.23,target([54,-105], 11, [122,-182], [-20,-123], [109,-9], [14,-34,.71])],
+  [.30,target([89,-124], -14, [133,-194], [-15,-152], [138,-78,.81], [99,-9])],
+  [.40,target([122,-124], -47, [118,-204], [-34,-142], [245,-143,-.08], [99,-9])],
+  [.60,target([118,-114], -39, [127,-189], [-17,-122], [248,-113,.12], [99,-9])],
+  [.70,target([90,-120], -13, [135,-196], [-12,-115], [147,-80,.82], [99,-9])],
+  [.77,target([51,-91], 21, [139,-128], [17,-96], [101,-9], [7,-33,.77])],
+  [.86,target([3,-98], 29, [114,-137], [9,-112], [71,-31,.4], [-59,-9])],
+  [.94,planted]
+]
+
+const grip = target([30,-95], 29, [141,-165], [126,-126], [66,-9], [-59,-9], 10)
+const pull = target([19,-73], 26, [102,-156], [86,-122], [66,-9], [-59,-9], 12)
+const frontThrow = [
+  [.38,target([31,-114], 19, [140,-209], [123,-172], [66,-9], [-36,-19,.47], 10)],
+  [.54,target([51,-93], 38, [182,-165], [166,-138], [77,-9], [-39,-22,.63], 10)],
+  [.66,target([45,-73], 41, [154,-89], [121,-70], [77,-9], [-42,-25,.78], 10)],
+  [.82,target([8,-93], 22, [88,-119], [24,-107], [64,-22,.56], [-59,-9])]
+]
+const backThrow = [
+  [.36,target([13,-105], 12, [66,-224], [43,-192], [66,-9], [-59,-9], 9)],
+  [.46,target([-9,-128], -11, [21,-273], [-34,-256], [38,-26,.7], [-59,-9], 4)],
+  [.61,target([-49,-100], -31, [-144,-194], [-123,-158], [50,-24,.79], [-66,-9], -14)],
+  [.70,target([-38,-75], -34, [-152,-104], [-100,-95], [32,-31,.76], [-66,-9], -14)],
+  [.86,target([-16,-93], -11, [-57,-110], [-95,-153], [46,-9], [-66,-9], -4)]
+]
+
+// The lock starts at first contact and runs on unfrozen engine ticks.
+// Unsuccessful grabs keep the original facing and return empty-handed.
+function grab(back, t, ready, move, tick) {
+  const start = move?.startup ?? 5
+  if (move?.throwConnected && tick >= start && move.throwDuration > 0) {
+    const q = (tick-start)/move.throwDuration
+    return sequence(q, [[0,grip], [.2,pull], ...(back ? backThrow : frontThrow), [1,ready]])
+  }
+  return sequence(t, [[0,ready], [.15,planted], [.4,grip],
+    [.6,target([33,-89], 38, [165,-134], [132,-97], [66,-9], [-59,-9], 12)],
+    [.77,cushion], [1,ready]])
+}
+
+const brace = target([-11,-97], 7, [46,-217], [66,-145], [46,-9], [-59,-9], 10)
+
+function vanish(pose, t, ready, move, tick) {
+  if (pose === '4KKK') return sequence(t, [
+    [0,ready], [.25,cushion],
+    [.38,target([-18,-111], -23, [38,-186], [1,-118], [75,-49,.69], [-71,-48,1])],
+    [.54,target([-12,-119], -8, [66,-161], [-4,-143], [50,-37,.8], [-59,-9])],
+    [.68,planted], [1,ready]
+  ])
+  const down = pose === '2KKK'
+  const extend = down
+    ? target([-13,-111], 31, [95,-168], [-78,-145], [81,-22,.52], [-54,-94,1.25])
+    : target([8,-117], -24, [69,-184], [-88,-126], [136,-93,.15], [-51,-47,1])
+  const finish = down
+    ? target([-10,-109], 33, [104,-149], [-64,-151], [82,-21,.46], [-50,-77,1.12])
+    : target([12,-108], -19, [74,-166], [-76,-126], [139,-79,.24], [-40,-55,1])
+  if (move?.flight && tick != null) {
+    const [up,last] = move.flight
+    const contact = move.startup
+    const land = last+1
+    return sequence(tick, [[0,ready], [up/2,wind], [up-4,cushion], [up-1,planted], [up,spring],
+      [(up+contact)/2,down ? tuck : turn], [contact,extend],
+      [contact+move.active-1,finish], [last,spring], [land,planted],
+      [land+3,cushion], [move.total+1,ready]])
+  }
+  return sequence(t, [[0,ready], [.11,cushion], [.21,lift],
+    [.31,down ? tuck : turn], [.4,extend], [.6,finish], [.72,tuck], [.82,planted],
+    [.89,cushion], [1,ready]])
 }
 
 export function sample(pose, t, guard, direction, {move,moveTick,inAir,followUp}) {
@@ -121,6 +240,21 @@ export function sample(pose, t, guard, direction, {move,moveTick,inAir,followUp}
       : target([20,-100], 38, [116,-136], [-37,-144], [69,-28,.56], [-87,-28,.77])
     return sequence(t, [[0,ready], [.13,cushion], [.47,lunge], [.82,planted], [1,ready]])
   }
+  if (pose === 'HPHK') return sequence(t, [[0,ready], ...impact, [1,ready]])
+  if (pose === 'LPLK' || pose === '4LPLK') return grab(pose === '4LPLK',t,ready,move,moveTick)
+  if (pose.endsWith('KKK')) return vanish(pose,t,ready,move,moveTick)
+  if (pose === '22K' || pose === '22KK') {
+    const openPalm = target([5,-108],-7,[65,-215],[69,-132],[52,-9],[-67,-9])
+    const counter = target([46,-104],36,[190,-152],[143,-121],[97,-9],[-48,-19,.46],7)
+    if (move?.trigger) {
+      const first = move.trigger
+      if (moveTick<=first) return sequence(moveTick, [[0,ready],[move.veil[0],openPalm],[first,openPalm]])
+      return sequence(moveTick,[[first,openPalm],[move.startup-5,draw],[move.startup,counter],
+        [move.startup+move.active,counter],[move.total,ready]])
+    }
+    return sequence(t, [[0,ready],[.4,openPalm],[.6,openPalm],[.71,brace],[1,ready]])
+  }
+  if (pose === 'MPMK') return sequence(t, [[0,ready], [.4,brace], [.6,brace], [.76,planted], [1,ready]])
   if (pose === '5HK') return sequence(t, [[0,ready], [.18,chamber], [.4,high],
     [.55,heel], [.6,heel], [.8,chamber], [1,ready]])
   if (Object.hasOwn(followUps,move?.target)) return strike(t,ready,followUps[move.target])

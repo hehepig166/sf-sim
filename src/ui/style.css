@@ -128,6 +128,9 @@ h1 {font:italic 900 24px 'Arial Black','Avenir Next',sans-serif;letter-spacing:-
 .fighter svg {pointer-events:none;position:absolute;right:0;width:15px;height:15px}
 #crests {color:#726e63;font:600 16px/1 Arial;letter-spacing:1px}
 #crests bdi {color:#c6571a}
+.throwing,.captured {--phase:#8c53ba}
+.crumple {--phase:#ce653b}
+.evade,.parry {--phase:#308177}
 .charge {--phase:#d58d2c}
 .attack.A {--disc:#dddeda}
 .cpu .name {justify-content:flex-end}
@@ -328,6 +331,14 @@ main:has(#meter[hidden]) #steps small {display:none}
 .catalog-tools {margin:5px 0 12px}
 #content #find-move {height:35px;width:230px;min-width:80px;cursor:text;padding:0 10px;border:1px solid var(--line);border-radius:5px}
 #content #move-category,#content #find-move {font-size:14px}
+#throw-mode {font-size:12px;margin:5px 0 0;padding:3px 6px;border:1px solid var(--line)}
+.ingrid-buttons>div {display:flex;gap:6px;align-items:center;margin:9px 0;font-size:13px}
+.ingrid-buttons .cmd {min-width:118px;margin:0}
+.ingrid-buttons .attack {width:20px;height:20px}
+.ingrid-buttons .motion {width:12px;height:12px}
+.ingrid-buttons .plus {width:9px;height:9px}
+.clip-links {display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;align-items:center}
+.clip-links a {color:#994023}
 #matches,.source-line {color:var(--muted);font-size:12px}
 #matches {margin-left:auto}
 #move-detail {display:flex;gap:16px;margin-bottom:12px;align-items:center;min-height:214px}

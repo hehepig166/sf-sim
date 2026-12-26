@@ -44,6 +44,6 @@ export class CommandReader {
     if (!motion && this.policy.commandNormals.includes(String(dir)+button)) return String(dir)+button
     if (!motion) return (dir < 4 ? '2' : '5') + button
     this.used = frame
-    return motion + button
+    return motion==='22' ? '22K' : motion + button
   }
 }

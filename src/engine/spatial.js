@@ -1,3 +1,4 @@
+import { positionThrow, vanishOffset } from './ingrid-actions.js'
 import { lastImpact } from './contact.js'
 import { shotBox } from './sun-shot.js'
 import { collision, hurtboxes, overlaps } from './geometry.js'
@@ -14,17 +15,22 @@ const recoil = {
 const weights = [6,5,4,3,2,1]
 
 function pushAt(impact,frame) {
-  if (!impact) return 0
+  if (!impact || impact.action.move.grab) return 0
   const {action,event} = impact
   const elapsed = frame-event.frame-event.stop-1
   if (elapsed<0 || elapsed>=weights.length) return 0
   if (event!==action.events.at(-1)) return 0
-  const distance = recoil[action.id]?.[action.guard ? 1 : 0] ??
+  const distance = action.move.impact ? (action.crumple ? .15 : action.guard ? 1.2 : 1.85) : recoil[action.id]?.[action.guard ? 1 : 0] ??
     (action.knockdown ? .52 : action.move.airborne ? .13 : .2)
   return event.side*stage.unit*distance*weights[elapsed]/21
 }
 
 function advanceRoot(body,id,move,t) {
+  if (move.vanish) {
+    const delta = vanishOffset(move,t).x-vanishOffset(move,t-1).x
+    if (delta) body.move(body.facing*delta)
+    return
+  }
   if (!move.airborneFrames && !move.riseFrames) return
   const delta = riseOffset(id,move,t).x-riseOffset(id,move,t-1).x
   if (delta) body.move(body.facing*delta)
@@ -36,6 +42,7 @@ export function stepWorld(body,actions,frame,locked) {
   const push = pushAt(lastImpact(actions,frame),frame)
   body.step({locked,frozen:state==='hitstop',push,
     rush:state==='rush' ? frame-actor.rush.moveAt : null})
+  positionThrow(body,actor,frame)
   if (actor && state!=='hitstop') advanceRoot(body,actor.id,actor.move,actionTick(actor,frame))
 }
 
