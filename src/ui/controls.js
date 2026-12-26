@@ -1,0 +1,104 @@
+import { direction } from '../engine/input.js'
+import { attackIcon, directionIcon } from './notation.js'
+
+const keys = { KeyA:4, ArrowLeft:4, KeyS:2, ArrowDown:2, KeyD:6, ArrowRight:6,
+  KeyU:'LP',KeyI:'MP',KeyO:'HP',KeyJ:'LK',KeyK:'MK',KeyL:'HK' }
+const angles = { 1:'Down-back',2:'Down',3:'Down-forward',4:'Back',6:'Forward' }
+const attack = id => typeof id === 'string'
+const shortcut = id => Object.keys(keys).find(code => keys[code] === id)?.slice(-1) ?? ''
+
+export function bindInputs({ onDirection, onAttack, onCommand, onBlur }) {
+  const held = new Map()
+  const buttons = new Map()
+  const directions = document.getElementById('directions')
+  const pad = document.querySelector('.padbody')
+  let dir = 5
+
+  function apply(stamp) {
+    const all = [...held.values()]
+    const has = (...ids) => ids.some(id => all.includes(id))
+    const next = direction(has(4,1), has(2,1,3), has(6,3))
+    if (dir !== next) {
+      dir = next
+      onDirection(dir,stamp)
+    }
+    for (const [id, el] of buttons) el.classList.toggle('pressed', has(id) || dir === id)
+  }
+  function press(source, id, stamp) {
+    if (held.get(source) === id) return
+    held.set(source, id)
+    apply(stamp)
+    if (attack(id)) onAttack(id,stamp)
+  }
+  function release(source,stamp) {
+    if (held.delete(source)) apply(stamp)
+  }
+  function clear() {
+    held.clear()
+    apply()
+  }
+
+  for (const id of [4,6,1,2,3,'LP','MP','HP','LK','MK','HK']) {
+    const button = document.createElement('button')
+    const label = angles[id] || id
+    const key = shortcut(id)
+    button.setAttribute('aria-label', label)
+    button.title = label + (key ? ' ('+key+')' : '')
+    button.innerHTML = '<small>'+key+'</small>'+(attack(id) ? attackIcon(id) : directionIcon(id))
+    buttons.set(id,button)
+    const parent = attack(id) ? document.getElementById('attacks') : directions
+    parent.append(button)
+    button.addEventListener('pointerdown', e => {
+      e.preventDefault()
+      button.setPointerCapture(e.pointerId)
+      press(e.pointerId, id,e.timeStamp)
+    })
+    button.addEventListener('lostpointercapture', e => release(e.pointerId,e.timeStamp))
+    button.addEventListener('click', e => {
+      if (e.detail !== 0) return
+      press('assist', id)
+      release('assist')
+    })
+  }
+
+  // Maintain pointer capture through the gaps between direction keys.
+  pad.addEventListener('pointermove', e => {
+    if (!held.has(e.pointerId) || attack(held.get(e.pointerId))) return
+    const rect = directions.getBoundingClientRect()
+    const x = (e.clientX - rect.left) / rect.width
+    const y = (e.clientY - rect.top) / rect.height
+    const dir = y > .45 ? (x < .33 ? 1 : x > .67 ? 3 : 2) : (x < .5 ? 4 : 6)
+    press(e.pointerId, dir,e.timeStamp)
+  })
+  window.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return
+    if (e.target.closest('select, input') && !keys[e.code]?.toString().match(/[PK]/)) return
+    if (e.code === 'Space' && e.target.matches('button:focus-visible')) return
+    if (!(e.code in keys) && !['Space','Period','KeyR'].includes(e.code)) return
+    e.preventDefault()
+    if (e.repeat) return
+    if (keys[e.code]) press(e.code, keys[e.code],e.timeStamp)
+    else onCommand(e.code)
+  })
+  window.addEventListener('keyup', e => release(e.code,e.timeStamp))
+  window.addEventListener('blur', () => { clear(); onBlur() })
+  const mapped = ['LK','MK','LP','MP',null,'HP',null,'HK']
+  let resetHeld = false
+  function poll() {
+    const pad = Array.from(navigator.getGamepads?.() ?? []).find(p => p?.mapping === 'standard')
+    if (!pad && ![...held.keys()].some(k => String(k).startsWith('pad'))) return
+    const down = i => !!pad?.buttons[i]?.pressed
+    const x = pad?.axes[0] ?? 0, y = pad?.axes[1] ?? 0
+    const value = direction(down(14)||x<-.45, down(13)||y>.45, down(15)||x>.45)
+    if (value !== 5) press('pad-dir',value)
+    else release('pad-dir')
+    mapped.forEach((id,i) => {
+      if (!id) return
+      if (down(i)) press('pad-'+i,id)
+      else release('pad-'+i)
+    })
+    if (down(8) && !resetHeld) onCommand('KeyR')
+    resetHeld = down(8)
+  }
+  return { clear, poll }
+}

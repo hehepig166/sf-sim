@@ -1,0 +1,23 @@
+{
+  "a8101eb02d079971ef7e194ac299b6b1bfcfe7c2": {
+    "url": "https://shoryu.site/character/ryu",
+    "changes": {
+      "2HP": { "recovery": 22, "total": 36, "whiffRecovery": 21 }
+    }
+  },
+  "2026-10-22": {
+    "baseCommit": "a8101eb02d079971ef7e194ac299b6b1bfcfe7c2",
+    "url": "https://shoryu.site/character/ryu",
+    "changes": {
+      "5HK": { "blockRecovery": 22 }
+    }
+  },
+  "2026-12-17": {
+    "baseCommit": "a8101eb02d079971ef7e194ac299b6b1bfcfe7c2",
+    "url": "https://dood.gg/en/street-fighter-6/patch-notes/",
+    "changes": {
+      "5HP": { "block": -3, "blockRecovery": 19 },
+      "5HK": { "block": 3 }
+    }
+  }
+}

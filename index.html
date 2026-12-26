@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f8f5">
+  <title>SF Sim · Combo Trainer</title>
+  <link rel="icon" href="./favicon.svg">
+  <link rel="stylesheet" href="./src/ui/style.css">
+</head>
+<body>
+  <header>
+    <div class="wrap top">
+      <h1><img src="./favicon.svg" width="37" height="32" alt="">SF SIM</h1>
+      <span class="subtitle">Combo Trainer</span>
+      <nav>
+        <button id="moves" aria-label="Move list"><i data-icon="book"></i><span>Move list</span></button>
+        <button id="help" aria-label="Controls"><i data-icon="keyboard"></i><span>Controls</span></button>
+        <span class="divide"></span>
+        <button id="sound" class="tool" aria-label="Enable sound" title="Enable sound"><i data-icon="mute"></i></button>
+        <button id="settings" class="tool" aria-label="Training settings" title="Training settings"><i data-icon="settings"></i></button>
+      </nav>
+    </div>
+  </header>
+  <p id="error" role="alert" hidden></p>
+  <main class="wrap">
+    <section class="box stage" aria-label="Practice stage">
+      <div class="scene">
+        <canvas id="fighters" role="img" aria-label="Two stick figures practicing on a training grid"></canvas>
+        <div class="hud">
+          <div><b>P1</b>RYU</div>
+          <div id="status">Ready</div>
+          <div>DUMMY<b>CPU</b></div>
+        </div>
+        <div id="hits"></div>
+        <output id="feedback" aria-live="polite"></output>
+      </div>
+      <div class="toolbar">
+        <button id="pause" class="tool" title="Pause (Space)" aria-label="Pause"><i data-icon="pause"></i></button>
+        <button id="step" class="tool" title="Advance one frame (.)" aria-label="Advance one frame"><i data-icon="step"></i></button>
+        <label class="speed">
+          <select id="speed" aria-label="Playback speed">
+            <option value=".25">0.25×</option><option value=".5">0.5×</option>
+            <option value=".75">0.75×</option><option value="1" selected>1×</option>
+          </select>
+          <i data-icon="down"></i>
+        </label>
+        <span class="divide"></span>
+        <span class="readout" id="frame">F 000</span>
+        <button id="reset" title="Reset attempt (R)"><i data-icon="reset"></i>Reset<kbd>R</kbd></button>
+        <span class="divide"></span>
+        <button id="expand" class="tool" title="Fullscreen" aria-label="Fullscreen"><i data-icon="expand"></i></button>
+      </div>
+    </section>
+
+    <section class="box coach" aria-label="Training mode">
+      <div class="tabs">
+        <button id="guided" aria-pressed="true">Combo drills</button>
+        <button id="free" aria-pressed="false">Free practice</button>
+      </div>
+      <div id="lesson">
+        <div class="counter">
+          <span id="number"></span>
+          <button id="prev" class="tool" title="Previous drill" aria-label="Previous drill"><i data-icon="left"></i></button>
+          <button id="next" class="tool" title="Next drill" aria-label="Next drill"><i data-icon="right"></i></button>
+        </div>
+        <h2 id="title"></h2>
+        <p id="hint"></p>
+        <ol id="steps"></ol>
+        <button class="primary" id="demo"><i data-icon="play"></i>Watch demo</button>
+      </div>
+      <div id="practice" hidden>
+        <label class="condition">First contact
+          <select id="condition" aria-label="First contact">
+            <option value="hit">Normal hit</option><option value="counter">Counter hit</option>
+            <option value="punish">Punish counter</option><option value="block">Block</option>
+            <option value="whiff">Whiff</option>
+            <option value="rush">Drive Rush hit</option><option value="burnout">Burnout block</option>
+          </select>
+        </label>
+        <h2 id="lastmove">Free practice</h2>
+        <p id="freehint">Try a move with your keyboard or the input pad. Hold down for crouching attacks.</p>
+        <dl id="stats"></dl>
+        <button id="openlist" class="primary"><i data-icon="book"></i>Browse moves</button>
+      </div>
+    </section>
+
+    <section class="box meter">
+      <div class="panelhead">
+        <h3>Frame meter</h3>
+        <div class="legend">
+          <span class="startup">Startup</span><span class="active">Active</span>
+          <span class="hitstop">Hitstop</span><span class="recovery">Recovery</span><span class="hitstun">Stun</span>
+        </div>
+      </div>
+      <div id="timeline">
+        <div id="track" class="lane"></div>
+        <div id="target" class="lane"></div>
+        <div id="ticks"></div>
+        <div id="cursor"></div>
+        <input type="range" min="0" value="0" id="seek" title="Scrub the demo frame by frame" aria-label="Inspect demo frame">
+      </div>
+      <div id="readings"></div>
+      <div class="history"><h4>Input history</h4><div id="inputs"></div>
+        <button class="tool" id="clear" title="Clear inputs" aria-label="Clear input history"><i data-icon="trash"></i></button>
+      </div>
+    </section>
+
+    <section class="box pad">
+      <div class="panelhead"><h3>Input pad</h3><button id="keys" aria-label="Toggle keyboard labels" aria-pressed="true" title="Toggle keyboard labels"><i data-icon="keyboard"></i>Keys</button></div>
+      <div class="padbody">
+        <div id="directions" aria-label="Directions"></div>
+        <div id="attacks" aria-label="Attacks"></div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <span>Frame data from <a href="https://github.com/D4RKONION/FAT" target="_blank" rel="noreferrer">FAT</a> <span id="patch"></span></span>
+    <button id="version" title="Change data version"></button>
+  </footer>
+  <dialog id="dialog" aria-labelledby="dialogtitle">
+    <div class="dialoghead"><h2 id="dialogtitle"></h2><button class="tool" id="close" aria-label="Close"><i data-icon="close"></i></button></div>
+    <div id="content"></div>
+  </dialog>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
