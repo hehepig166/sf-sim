@@ -86,6 +86,31 @@ function reach(row, projectile) {
   return start;
 }
 
+// FAT describes the regular uppercuts' timing exceptions in prose. Require
+// one matching fact of each kind so changes cannot silently erase a window.
+function uppercut(row, landing) {
+  const id = row.numCmd;
+  assert(landing && Array.isArray(row.extraInfo), `${id} requires split recovery and timing notes`);
+  function note(pattern, label) {
+    const entries = row.extraInfo.filter(text => pattern.test(text));
+    assert.equal(entries.length, 1, `${id} ${label}`);
+    return capture(entries[0], pattern, id);
+  }
+  const airborneFrames = note(/^Airborne on frames (\d+)-(\d+)\b/i, 'airborne window');
+  const antiAirFrames = note(/^Invincible to airborne strikes on frames (\d+)-(\d+)\b/i, 'anti-air window');
+  const [loss, lateDamage, lateActiveFrom, last] =
+    note(/^(?:Deals )?(\d+) less damage \((\d+)\) on active frames (\d+)-(\d+)\b/i, 'late hit');
+  const [, lateHitstop] = pair(row.hitstop, true, `${id} hitstop`);
+  const landingRecovery = Number(landing[2]);
+  assert(landingRecovery > 0 && airborneFrames[1] + landingRecovery === row.total, `${id} landing`);
+  for (const [start, end] of [airborneFrames, antiAirFrames]) {
+    assert(start >= 1 && start <= end && end <= row.total, `${id} frame window`);
+  }
+  assert(lateActiveFrom > 1 && lateActiveFrom <= last && last === row.active, `${id} late active frames`);
+  assert(lateDamage > 0 && row.dmg - loss === lateDamage && lateHitstop > 0, `${id} late properties`);
+  return { airborneFrames, antiAirFrames, landingRecovery, lateActiveFrom, lateDamage, lateHitstop };
+}
+
 export function normalize(row, jumpLanding = 3) {
   const { numCmd: id, xx = [] } = row;
   assert(commands.includes(id), `Unsupported move ${id}`);
@@ -119,6 +144,9 @@ export function normalize(row, jumpLanding = 3) {
   if (id === '8MP') [move.airTatsuConfirm] = capture(row.hcWinSpCa, /^(\d+) total$/, id);
 
   if (airborne) {
+    const crossUp = row.extraInfo?.some(text => /^cross-up$/i.test(text)) ?? false;
+    assert.equal(crossUp, id === '8LK' || id === '8MK', `${id} cross-up flag needs review`);
+    if (crossUp) move.crossUp = true;
     // Height determines recovery and advantage. Preserve the listed ranges.
     assert(row.recovery == null && row.total == null, `${id} unexpected aerial recovery`);
     const hit = strike.hits?.at(-1) ?? row;
@@ -134,6 +162,7 @@ export function normalize(row, jumpLanding = 3) {
 
   const conditional = ['5MP', '2MP', '2HK'].includes(id);
   const landing = /^(\d+)\+(\d+)$/.exec(row.recovery);
+  if (id.startsWith('623')) Object.assign(move, uppercut(row, landing));
   const [recovery, other] = landing
     ? [Number(landing[1]) + Number(landing[2])]
     : pair(row.recovery, conditional, `${id} recovery`);
@@ -184,6 +213,7 @@ export function snapshot(bytes, version, commit) {
     if (!patch) continue;
     if (kind === 'patch') assert.equal(commit, patch.baseCommit, 'Mismatched patch base');
     source[kind] = patch.url;
+    if (patch.sources) source.moveCorrections = { ...source.moveCorrections, ...patch.sources };
     for (const [id, changes] of Object.entries(patch.changes)) {
       assert(commands.includes(id), `Unknown patch move ${id}`);
       for (const [key, value] of Object.entries(changes)) {

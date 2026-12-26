@@ -94,3 +94,50 @@ test('the dummy stays frozen on hit and on block', () => {
     }
   }
 })
+
+test('uppercuts rise from a planted drive and settle on both feet through recovery', () => {
+  const reaches = []
+  for (const pose of ['623LP','623MP','623HP']) {
+    const sample = progress => samplePose({ pose, progress })
+    const first = sample(.4)
+    reaches.push(first.contact[0])
+    assert.ok(first.contact[1] >= -190 && first.contact[1] <= -160)
+    assert.equal(first.frontAnkle[1], -9)
+    assert.equal(sample(.45).frontAnkle[1], -9)
+    assert.ok(sample(.5).frontAnkle[1] < -9)
+    for (const t of [.45,.5,.55,.6]) {
+      assert.ok(sample(t).contact[1] < sample(t-.05).contact[1], pose)
+    }
+    assert.ok(sample(.6).frontKnee[1] < sample(.6).hip[1])
+    assert.ok(sample(.86).hip[1] > sample(.8).hip[1])
+    for (let i = 80; i <= 100; i++) {
+      const p = sample(i/100)
+      assert.deepEqual(p.frontAnkle.slice(0,2), samplePose().frontAnkle)
+      assert.deepEqual(p.rearAnkle.slice(0,2), samplePose().rearAnkle)
+    }
+  }
+  assert.deepEqual(reaches, [145,154,163])
+})
+
+test('cross-up kicks extend the back foot while the lead foot keeps its reach', () => {
+  for (const [pose, backX, frontX] of [['8LK',-49,149], ['8MK',-76,178]]) {
+    const kick = samplePose({ pose, progress:.4 })
+    assert.equal(Math.round(kick.rearToe[0]), backX)
+    assert.ok(kick.rearToe[1] >= -60 && kick.rearToe[1] <= -45)
+    assert.equal(Math.round(kick.frontToe[0]), frontX)
+  }
+})
+
+test('jump attacks land on the trailing foot, compress and regain the standing guard', () => {
+  for (const pose of ['8LP','8MP','8HP','8LK','8MK','8HK']) {
+    const sample = landingProgress => samplePose({ pose, progress:.6, landingProgress })
+    assert.ok(sample().rearAnkle[1] < -9)
+    assert.equal(sample(0).rearAnkle[1], -9)
+    assert.ok(sample(0).frontAnkle[1] < -9)
+    assert.ok(sample(.37).hip[1] > sample(0).hip[1])
+    const guard = samplePose()
+    for (const part of ['frontAnkle','rearAnkle','hip','frontFist','rearFist']) {
+      assert.deepEqual(sample(1)[part], guard[part])
+    }
+  }
+})

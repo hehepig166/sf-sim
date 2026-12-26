@@ -1,6 +1,6 @@
 // Original training coordinates. Widths, pushback and projectile speeds are
 // adjustable approximations. Only locomotion rates come from the move snapshot.
-export const stage = { unit:112, body:148, edge:492, spawn:196, dashGap:10 }
+export const stage = { unit:112, body:148, edge:492, spawn:164, dashGap:10 }
 const clampX = x => Math.max(-stage.edge,Math.min(stage.edge,x))
 const horizontal = dir => (dir-1)%3-1
 
@@ -87,27 +87,19 @@ export class Movement {
       landing:foe-facing*Math.max(stage.body,Math.abs(this.foe-aim))}
   }
 
-  // Only one jumping normal per jump. The downward reach check makes early
-  // attacks pass over a grounded dummy. The animation never chooses a hit.
-  jumpContact(move) {
-    const {jumpAir,jumpPrep} = this.rates
-    const landing = jumpAir+jumpPrep-this.jump.age
-    if (move.startup > landing) return null
-    const active = Math.min(landing,move.startup-1+move.active)
-    for (let t=move.startup-1; t<active; t++) {
-      const {x,y,shift} = this.jumpPoint(this.jump.age+t)
-      const gap = (this.foe+shift-this.jump.applied-x)*this.facing
-      if (gap >= -24 && gap <= reach(move) && y <= 135) return {landing,delay:t+1-move.startup}
-    }
-    return {landing,miss:true,delay:0}
+  // A buffered press looks ahead without modifying live positions or jump age.
+  copy() {
+    const body = Object.assign(new Movement(this.rates),this)
+    if (this.jump) body.jump = {...this.jump}
+    return body
   }
 
   step({locked, frozen, push, rush}) {
     ++this.time
     if (frozen) return
     if (push) {
-      const next = clampX(this.foe+push*this.facing)
-      this.x = clampX(this.x + (next-this.foe)-push*this.facing)
+      const next = clampX(this.foe+push)
+      this.x = clampX(this.x + (next-this.foe)-push)
       this.foe = next
     }
     const {jumpPrep,jumpAir,jumpLanding,jumpForwardDistance,jumpBackDistance,walkForward,walkBack} = this.rates
@@ -164,8 +156,12 @@ export class Movement {
     }
   }
 
+  get toLand() {
+    return this.jump ? this.rates.jumpPrep+this.rates.jumpAir-this.jump.age : null
+  }
+
   snapshot() {
-    const {x,y,foe,pose,heading,progress,facing,crouch} = this
-    return {x,y,foe,pose,heading,progress,facing,crouch}
+    const {x,y,foe,pose,heading,progress,facing,crouch,toLand} = this
+    return {x,y,foe,pose,heading,progress,facing,crouch,toLand}
   }
 }

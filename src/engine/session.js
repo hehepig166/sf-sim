@@ -1,7 +1,8 @@
-import { cancelWindow, nextWindow, phase, preview, strike } from './timing.js'
-import { lastImpact, supports } from './contact.js'
+import { cancelWindow, nextWindow, preview, strike } from './timing.js'
+import { supports } from './contact.js'
 import { targetFor } from './targets.js'
-import { Movement, flight, reach } from './movement.js'
+import { stepWorld, project } from './spatial.js'
+import { Movement, flight } from './movement.js'
 
 // The drill observes combat. It has no veto over movement, attacks or cancels.
 // Passing movement rates enables spatial play. Tests can run stationary
@@ -103,13 +104,7 @@ export class Session {
     }
     if (this.last && this.frame < this.finish+30) ++this.frame
     if (this.body) {
-      const actor = this.actions.findLast(a => a.start <= this.frame)
-      const state = phase(actor,this.frame)
-      const impact = lastImpact(this.actions,this.frame)
-      const age = impact ? this.frame-impact.event.frame-impact.event.stop : 0
-      const push = age>0 && age<=5 ? (impact.action.knockdown ? 8 : 2) : 0
-      this.body.step({locked:this.locked, frozen:state === 'hitstop',push,
-        rush:state === 'rush' ? this.frame-actor.rush.moveAt : null})
+      stepWorld(this.body,this.actions,this.frame,this.locked)
       if (this.last && this.frame <= this.finish) this.path[this.frame] = this.body.snapshot()
     }
     if (!this.last) return
@@ -191,21 +186,26 @@ export class Session {
     }
     const options = {move,enhanced}
     if (body) {
-      if (move.airborne) {
-        if (body.jump?.attacked || !body.airborne) return false
-        options.air = body.jumpContact(move)
-        if (!options.air) return false
-        body.jump.attacked = true
-        if (options.air.miss) outcome = 'whiff'
+      if (move.projectile) {
+        options.flight = flight(id,body.gap)
       } else {
-        const gap = body.gap-(transition === 'rush' ? Math.max(0,start-frame)*7 : 0)
-        if (move.projectile) options.flight = flight(id,gap)
-        else if (gap > reach(move)) outcome = 'whiff'
+        if (move.airborne && (body.jump?.attacked || !body.airborne)) return false
+        const {contacts,landing} = project(body,this.actions,frame,start,id,move)
+        if (move.airborne) {
+          if (landing<move.startup) return false
+          options.air = {landing}
+        }
+        if (!contacts.length) outcome = 'whiff'
+        else if (outcome !== 'whiff') options.contacts = contacts
       }
+    }
+    if (outcome==='left' || outcome==='right') {
+      const side = options.contacts?.[0].side ?? body?.facing ?? 1
+      outcome = side === (outcome==='left' ? -1 : 1) ? 'block' : 'hit'
     }
     if (prev && outcome !== 'whiff') {
       const prior = prev.events.findLast(e => e.frame < start)
-      const gap = start+move.startup-1+(options.flight ?? 0)+(options.air?.delay ?? 0)-(prior?.until ?? 0)
+      const gap = start+(options.contacts?.[0].tick ?? move.startup)-1+(options.flight ?? 0)-(prior?.until ?? 0)
       if (prev.knockdown && gap < 0) {
         this.notice = 'Dummy down'
         return false
@@ -216,6 +216,8 @@ export class Session {
       }
     }
     const action = strike(moves,id,start,frame,outcome,options)
+    if (body && move.airborne) body.jump.attacked = true
+    if (body && move.projectile) action.events[0].side = body.facing
     if (target && transition === 'target') action.target = target.key
     if (transition) action.transition = transition
     this.actions.push(action)

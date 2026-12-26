@@ -68,8 +68,8 @@ const aerial = {
   '8LP': target([2,-110], 26, [123,-112], [30,-159], [57,-61,.85], [-63,-45,1]),
   '8MP': target([6,-114], 22, [143,-168], [24,-146], [68,-51,.76], [-60,-43,.91]),
   '8HP': target([9,-111], 32, [81,-144], [145,-103], [63,-54,.94], [-61,-69,1], -14),
-  '8LK': target([17,-116], -7, [74,-186], [23,-153], [129,-54,.43], [-45,-64,1]),
-  '8MK': target([29,-120], -31, [62,-194], [9,-160], [157,-93,.26], [-36,-58,1]),
+  '8LK': target([17,-116], -7, [74,-186], [23,-153], [129,-54,.43], [-31,-62,2.55]),
+  '8MK': target([29,-120], -31, [62,-194], [9,-160], [157,-93,.26], [-58,-64,2.55]),
   '8HK': target([43,-113], -36, [78,-173], [-43,-130], [164,-57,.45], [-42,-61,1])
 }
 
@@ -98,15 +98,6 @@ function keyframes(pose, ready) {
     return [
       target([-28,-86], 4, [-3,-108], [-54,-111], [63,-9], [-95,-9]),
       thrust
-    ]
-  }
-  if (pose.startsWith('623')) {
-    const drop = pose.endsWith('LP') ? 22 : pose.endsWith('MP') ? 11 : 0
-    return [
-      load,
-      target([43,-111], 25, [113,-150], [178,-211], [105,-9], [-40,-25,.9], -14),
-      target([49,-144+drop], 3, [80,-171+drop], [97,-284+drop], [96,-79+drop,.81], [0,-31+drop*.4,.83], -16),
-      target([28,-93], 14, [87,-141], [98,-187], [89,-12,.18], [-43,-12,.19], -8)
     ]
   }
   if (pose.startsWith('214')) {
@@ -155,9 +146,9 @@ function walk(t, direction) {
   const y = 4 * lift - 2
   return target(
     [-5 + 3 * sign, -109 + y], 12 + 5 * sign,
-    [81 + 5 * (lead ? lift : -lift), -181 + y], [24, -158 - y],
-    [54 + (lead ? advance : support), -9 - (lead ? 18 * lift : 0)],
-    [-70 + (lead ? support : advance), -9 - (lead ? 0 : 16 * lift), lead ? 0 : .44 * lift]
+    [61 + 5 * (lead ? lift : -lift), -181 + y], [24, -158 - y],
+    [34 + (lead ? advance : support), -9 - (lead ? 18 * lift : 0)],
+    [-66 + (lead ? support : advance), -9 - (lead ? 0 : 16 * lift), lead ? 0 : .44 * lift]
   )
 }
 
@@ -178,6 +169,31 @@ function sequence(t, stops) {
     return interpolate(last, current, ease((t - prev) / (at - prev)))
   }
   return stops.at(-1)[1]
+}
+
+// Local joint targets only. The stage lifts and moves the whole skeleton.
+// Plant, drive the elbow up close to the body, then raise the leading knee.
+const planted = target([2,-107], 21, [80,-167], [48,-153], [45,-9], [-82,-9])
+const cushion = target([0,-78], 27, [82,-138], [26,-118], [45,-9], [-82,-9])
+
+function uppercut(pose, t, ready) {
+  const power = pose === '623HP' ? 2 : pose === '623MP' ? 1 : 0
+  const x = 145 + 9 * power
+  const shift = 5 * power
+  return sequence(t, [
+    [0,ready],
+    [.16,target([-7,-80], 27, [79,-147], [14,-107], [60,-9], [-82,-15,.4])],
+    [.31,target([17,-78], 35, [86,-145], [97,-106], [72,-9], [-69,-16,.45], -6)],
+    [.4,target([29+shift,-92], 29, [58,-115], [x,-170-4*power], [84,-9], [-57,-17,.52], -16)],
+    [.45,target([36+shift,-107], 24, [53,-132], [x,-205-4*power], [84,-9], [-44,-19,.64], -16)],
+    [.5,target([41+shift,-120], 20, [48,-145], [x-5,-241], [87,-37,.69], [-24,-25,.91], -17)],
+    [.6,target([41,-117], 14, [44,-142], [122+shift,-267], [93,-74-6*power,.93], [-19,-33,1], -16)],
+    [.68,target([22,-111], 12, [67,-148], [95,-239], [83,-58,.87], [-34,-29,.9], -14)],
+    [.75,target([9,-114], 17, [83,-171], [68,-201], [66,-22,.62], [-63,-20,.66], 6)],
+    [.8,planted],
+    [.86,cushion],
+    [1,ready]
+  ])
 }
 
 function motion(pose, t, ready, direction) {
@@ -201,6 +217,7 @@ function motion(pose, t, ready, direction) {
       [.82,rise], [.91,compressed], [1,ready]])
   }
   if (t <= 0 || t >= 1 || pose === 'idle') return ready
+  if (pose.startsWith('623')) return uppercut(pose, t, ready)
   const [load, start, end = start, retract = ready] = keyframes(pose, ready)
   // Accelerate into impact. The timing layer alone controls the frozen ticks.
   if (t < .4) {
@@ -233,14 +250,27 @@ function toe([x,y,angle=0]) {
 }
 
 export function samplePose({ pose = 'idle', time = 0, progress = 0, crouch = false,
-  direction = 0 } = {}) {
+  direction = 0, landingProgress, previous, blend = 1 } = {}) {
   const low = /^2[LMH][PK]$/.test(pose) || (crouch && ['idle','block','hit'].includes(pose))
   const bob = Math.sin(time * 5)
   const sway = 2 * Math.cos(time * 5)
-  const ready = Object.hasOwn(aerial, pose) ? airborne(Math.sign(direction)) : low
-    ? target([-12+sway,-66+bob], 29, [77,-133+2*bob], [28,-110+bob], [56,-9], [-96,-22,.84])
-    : target([-6+sway,-111+3*bob], 13, [82,-187+4*bob], [23,-156+2*bob], [60,-9], [-87,-9])
-  const p = motion(pose, progress, ready, Math.sign(direction))
+  const guard = low
+    ? target([-12+sway,-66+bob], 29, [62,-133+2*bob], [28,-110+bob], [46,-9], [-90,-22,.84])
+    : target([-6+sway,-111+3*bob], 13, [61,-187+4*bob], [23,-156+2*bob], [45,-9], [-82,-9])
+  const inAir = Object.hasOwn(aerial, pose)
+  const heading = Math.sign(direction)
+  let p = motion(pose, progress, inAir ? airborne(heading) : guard, heading)
+  // Only present during landing recovery. Catch the trailing leg first,
+  // keeping some of the attack silhouette until the hips absorb the impact.
+  if (inAir && landingProgress != null) {
+    const catchStep = interpolate(p, planted, .4)
+    catchStep.hip = [9,-96]
+    catchStep.rearAnkle = planted.rearAnkle
+    p = sequence(landingProgress, [[0,catchStep], [.37,cushion], [1,guard]])
+  }
+  // A cancel can begin in a low or fully extended stance. Blend only the
+  // startup, before the first active tick fixes the strike position.
+  if (previous && blend < 1) p = interpolate(p,previous,1-blend)
   const [x,y] = p.hip
   const cx = x + p.lean, cy = y - Math.sqrt(66 ** 2 - p.lean ** 2)
   const knockedBack = pose === 'hit' || pose === 'knockdown'

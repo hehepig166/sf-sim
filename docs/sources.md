@@ -19,14 +19,14 @@ The October 22 snapshot and December 17 snapshot share a FAT commit. The Decembe
 
 | Input | October | December | Interpretation |
 | --- | --- | --- | --- |
-| [5HP](https://dood.gg/en/street-fighter-6/ryu/Standing%20Heavy%20Punch/) | −2 on block, 18 recovery | −3 on block, 19 recovery when blocked | Hit recovery remains 18. Pushback and block-specific input buffering are outside the drills. |
+| [5HP](https://dood.gg/en/street-fighter-6/ryu/Standing%20Heavy%20Punch/) | −2 on block, 18 recovery | −3 on block, 19 recovery when blocked | Hit recovery remains 18. The model uses estimated pushback. Block-specific input buffering remains unverified. |
 | [5HK](https://dood.gg/en/street-fighter-6/ryu/Standing%20Heavy%20Kick/) | +1 on block, 22 recovery on block | +3 on block, 20 recovery assumed | [Shoryu](https://shoryu.site/character/ryu) supports the October exception. See [the December caveat](contact.md#boundary-examples). |
 
 Both versions therefore give identical timing for the included on-hit routes. The [move list](https://dood.gg/en/street-fighter-6/ryu/frames/) and FAT disagree about a few cases.
 
 - **2HP recovery.** FAT reports 21. [Shoryu](https://shoryu.site/character/ryu) distinguishes 22 when active frame one connects, consistent with the move list. Both snapshots use 22 on first contact and 21 on whiff. The resulting 36-frame first-contact total excludes hitstop. Only that first active frame allows a cancel.
 - **4HP recovery.** The same first-contact exception applies to the short uppercut. [Shoryu](https://shoryu.site/character/ryu) and the move list give 26 frames when the first active frame connects. We use 25 on whiff. Only the first active frame can cancel.
-- **623HP on block.** FAT and [Shoryu](https://shoryu.site/character/ryu) report −39. The [move list](https://dood.gg/en/street-fighter-6/ryu/frames/) reports −36. We retain −39 pending a training-mode check. This value does not grade any drill.
+- **623HP on block.** FAT and [Shoryu](https://shoryu.site/character/ryu) report −39. The [move guide](https://dood.gg/en/street-fighter-6/ryu/Shoryuken/) and the [October 18 table summary](https://sf6-genten.com/character/ryu) both report −36. Both snapshots now use −36 as a reviewed correction. A matched recording would settle this dispute. This value does not grade any drill.
 
 ## Movement and spacing
 

@@ -76,14 +76,20 @@ const punch = {
   onHit: 7, onBlock: -1, dmg: 600, hitstop: 11, xx: ['sp', 'su'], hcWinSpCa: 16,
 };
 
+const uppercut = {
+  numCmd: '623HP', range: '1.186 (1st)', startup: 7, active: 10, recovery: '34+12', total: 62, onHit: 'KD +37',
+  onBlock: -39, dmg: 1400, hitstop: '20(13)', xx: ['su3'], hcWinSpCa: 22, dmgScaling: '30% Start',
+  extraInfo: [
+    'Airborne on frames 9-50', 'Invincible to airborne strikes on frames 1-8',
+    '600 less damage (800) on active frames 3-10',
+  ],
+};
+
 test('normalization distinguishes conditional recovery, landing time and projectile startup', () => {
   const { moves } = read('ryu/2026-10-22');
   const { targets, ...single } = moves['5MP'];
   assert.deepEqual(normalize(punch), single);
-  assert.deepEqual(normalize({
-    numCmd: '623HP', range: '1.186 (1st)', startup: 7, active: 10, recovery: '34+12', total: 62, onHit: 'KD +37',
-    onBlock: -39, dmg: 1400, hitstop: '20(13)', xx: ['su3'], hcWinSpCa: 22, dmgScaling: '30% Start',
-  }), moves['623HP']);
+  assert.deepEqual(normalize(uppercut), { ...moves['623HP'], block: -39 }); // raw source before corrections
   assert.deepEqual(normalize({
     numCmd: '236MP', projectile: true, startup: 14, recovery: 33, total: 47,
     onHit: 0, onBlock: -7, dmg: 700, hitstop: 8,
@@ -152,4 +158,45 @@ test('jump advantage remains a range independent of the landing duration', () =>
   assert.throws(() => normalize({ ...row, onHit: '8' }));
   assert.throws(() => normalize({ ...row, onBlock: '11~4' }));
   assert.throws(() => normalize({ ...row, recovery: 2 }));
+});
+
+test('uppercuts keep first-contact values and use one-based, inclusive frame intervals', () => {
+  for (const version of index.versions) {
+    const { moves } = read('ryu/' + version);
+    for (const [id, air, invulnEnd, late, recovery, stop] of [
+      ['623LP', [7, 35], 14, 4, 33, 15],
+      ['623MP', [8, 45], 9, 4, 42, 15],
+      ['623HP', [9, 50], 8, 3, 46, 20],
+    ]) {
+      const m = moves[id];
+      assert.deepEqual(m.airborneFrames, air);
+      assert.deepEqual(m.antiAirFrames, [1, invulnEnd]);
+      assert.equal(m.landingRecovery, 12);
+      assert.equal(m.recovery, recovery);
+      assert.equal(m.hitstop, stop);
+      assert.equal(m.lateActiveFrom, late);
+      assert.equal(m.lateDamage, 800);
+      assert.equal(m.lateHitstop, 13);
+    }
+    assert.deepEqual(['623LP', '623MP', '623HP'].map(id => moves[id].block), [-23, -32, -36]);
+    assert.deepEqual(Object.keys(moves).filter(id => moves[id].crossUp), ['8LK', '8MK']);
+  }
+});
+
+test('conditional timing notes are read from the source and checked for drift', () => {
+  const varied = normalize({
+    ...uppercut, hitstop: '20(11)',
+    extraInfo: ['Airborne on frames 8-50', 'Invincible to airborne strikes on frames 1-9',
+      '500 less damage (900) on active frames 4-10'],
+  });
+  assert.deepEqual(varied.airborneFrames, [8, 50]);
+  assert.deepEqual(varied.antiAirFrames, [1, 9]);
+  assert.deepEqual([varied.lateActiveFrom, varied.lateDamage, varied.lateHitstop], [4, 900, 11]);
+  for (const change of [
+    { extraInfo: [] }, { hitstop: 20 }, { recovery: 46 }, { recovery: '33+13' },
+    { extraInfo: [...uppercut.extraInfo, 'Airborne on frames 7-50'] },
+    { extraInfo: uppercut.extraInfo.map(note => note.replace('3-10', '3-11')) },
+  ]) assert.throws(() => normalize({ ...uppercut, ...change }));
+  assert.throws(() => normalize({ numCmd: '8LK', airmove: true, active: 10, startup: 6,
+    hitstop: 9, dmg: 300, range: 0.55, extraInfo: [] }), /cross-up flag/);
 });

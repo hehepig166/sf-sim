@@ -1,3 +1,4 @@
+import { actionTick, activeIndex, progressAt } from './track.js'
 import { targetFor } from './targets.js'
 
 // Zero-based ticks. First active counts toward startup, ends are exclusive.
@@ -10,26 +11,32 @@ export function strike(moves, id, start, press = start, outcome = 'hit', options
   const whiff = outcome === 'whiff', guard = outcome === 'block' || outcome === 'burnout'
   const release = start+move.startup-1
   const landing = options.air?.landing ?? move.startup+move.active
-  const delay = options.air?.delay ?? options.flight ?? 0
   const bonus = stunBonus[outcome] + (options.enhanced ? 4 : 0)
   const events = []
   let freeze = 0
-  for (const hit of move.hits ?? [move]) {
-    const rowStart = start+hit.startup-1
-    if (move.airborne && (rowStart >= start+landing || rowStart+hit.active <= release+delay)) continue
-    const frame = Math.max(rowStart,release+delay)+freeze
-    const stop = whiff ? 0 : hit.hitstop
+  const windows = move.hits ?? [move]
+  const contacts = options.contacts ?? windows.map((hit,index) => ({
+    index, tick:hit.startup+(options.flight ?? 0)
+  }))
+  for (const {index,tick,side,crossUp} of contacts) {
+    const hit = windows[index]
+    const frame = start+tick-1+freeze
+    const late = tick-move.startup+1 >= move.lateActiveFrom
+    const stop = whiff ? 0 : late ? move.lateHitstop : hit.hitstop
     if (!move.projectile) freeze += stop
-    const activeEnd = rowStart+(hit.active ?? 1)+freeze
+    const activeEnd = start+hit.startup-1+(hit.active ?? 1)+freeze
     const stun = guard ? hit.blockstun : hit.hitstun
-    events.push({frame,stop,activeEnd,damage:hit.damage,until:stun == null ? null : frame+stop+stun+bonus})
+    const damage = late ? move.lateDamage : hit.damage
+    events.push({frame,stop,activeEnd,damage,side,crossUp,until:stun == null ? null : frame+stop+stun+bonus})
   }
   const first = events[0], final = events.at(-1)
+  const delay = contacts.at(-1).tick-windows[contacts.at(-1).index].startup
   const recovery = move.airborne ? start+landing+freeze : release+(move.active ?? 1)+freeze
   const conditional = guard ? move.blockRecovery : whiff ? move.whiffRecovery : undefined
   const end = recovery + (conditional ?? move.recovery ?? move.landingRecovery)
   const knockdown = !whiff && !guard && !!move.knockdown
-  const advantage = whiff ? null : move.airborne ? final.until-end : knockdown ? move.knockdown
+  const partial = !whiff && contacts.at(-1).index < windows.length-1
+  const advantage = whiff ? null : move.airborne || partial ? final.until-end : knockdown ? move.knockdown
     : (guard ? move.block : move.hit)+bonus+delay
   const defenderEnd = whiff ? 0 : end+advantage
   final.until = defenderEnd
@@ -92,13 +99,12 @@ export function phase(a, frame) {
     return frame < a.rush.end ? 'rush' : 'idle'
   }
   if (!a || frame < a.start || frame >= a.end) return 'idle'
-  if (frame < a.release) return 'startup'
-  if (a.move.projectile) return frame === a.release ? 'active' : 'recovery'
+  const t = actionTick(a,frame)
+  if (t < a.move.startup) return 'startup'
+  if (!a.move.projectile && a.events.some(e => frame>e.frame && frame<=e.frame+e.stop)) return 'hitstop'
   if (frame >= a.recovery) return 'recovery'
-  const event = a.events.findLast(e => e.frame<=frame)
-  if (!event) return 'active'
-  if (frame > event.frame && frame <= event.frame+event.stop) return 'hitstop'
-  return frame < event.activeEnd ? 'active' : 'startup'
+  if (activeIndex(a.move,t) >= 0) return 'active'
+  return t<a.move.startup+(a.move.active ?? 1) ? 'startup' : 'recovery'
 }
 
 export function defenderPhase(hit, frame) {
@@ -112,15 +118,10 @@ export function defenderPhase(hit, frame) {
 }
 
 export function poseProgress(a, frame) {
-  const { start, release, recovery, end, events } = a
-  if (frame < release) return .4*(frame-start+1)/(release-start+1)
-  if (frame >= recovery) return .6+.4*(frame-recovery)/(end-recovery)
-  if (a.move.projectile) return .4
-  const event = events.findLast(e => e.frame<=frame) ?? events[0]
-  const begin = event === events[0] ? .4 : .55
-  const finish = event === events.at(-1) ? .6 : .55
-  const resume = event.frame+event.stop
-  if (frame <= resume) return begin
-  const until = event === events.at(-1) ? recovery : events[1].frame
-  return begin+(finish-begin)*(frame-resume)/(until-resume)
+  if (frame >= a.end) return 1
+  const t = actionTick(a,frame)
+  if (frame >= a.recovery && !a.move.airborne && !a.move.airborneFrames) {
+    return .6+.4*(frame-a.recovery)/(a.end-a.recovery)
+  }
+  return progressAt(a.move,t)
 }

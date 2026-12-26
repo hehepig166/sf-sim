@@ -25,7 +25,7 @@ let index, data, session, reader, controls
 let choice = 0, free = true, paused = false
 const clock = new FrameClock()
 let audio, sound = false, dir = 5, tick = 0, speed = 1
-let historyFrame = -1, lastStats
+let historyFrame = -1, lastStats, boxes = false
 
 function hitSound(heavy) {
   if (!sound) return
@@ -106,6 +106,10 @@ const labels = {cancel:'Special cancel',link:'Link',target:'Target combo',chain:
 function feedback() {
   const { result, demo } = session
   const name = id => data.moves[id]?.name ?? 'unsupported move'
+  const hit = lastImpact(session.actions,session.frame)
+  if (hit?.event.crossUp && session.frame<hit.event.until) {
+    return hit.action.guard ? 'Cross-up blocked' : 'Cross-up'
+  }
   if (demo) return ''
   if (result) {
     switch (result.kind) {
@@ -197,7 +201,7 @@ function loop() {
   if (!dialog.open) controls.poll()
   sync()
   if (tick !== before) render()
-  draw(session,reduced ? 0 : tick/60)
+  draw(session,reduced ? 0 : tick/60,boxes)
   requestAnimationFrame(loop)
 }
 
@@ -223,6 +227,8 @@ function openDialog(title, content, wide = false) {
 
 function options() {
   openDialog('Training settings',settings(index,data))
+  $('boxes').checked = boxes
+  $('boxes').onchange = e => { boxes = e.target.checked }
   $('snapshots').onchange = async e => {
     const select = e.target
     select.disabled = true
@@ -282,6 +288,7 @@ function connect() {
       if (code === 'Space') $('pause').click()
       if (code === 'Period') step()
       if (code === 'KeyR') reset()
+      if (code === 'KeyB') boxes = !boxes
       const panel = {KeyH:'history',KeyF:'meter',KeyP:'pad'}[code]
       if (panel) $('toggle-'+panel).click()
     },

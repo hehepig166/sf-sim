@@ -12,7 +12,13 @@
         "recovery": 26,
         "total": 36,
         "whiffRecovery": 25
+      },
+      "623HP": {
+        "block": -36
       }
+    },
+    "sources": {
+      "623HP": "https://dood.gg/en/street-fighter-6/ryu/Shoryuken/"
     }
   },
   "2026-10-22": {

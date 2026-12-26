@@ -7,7 +7,10 @@
     "url": "https://raw.githubusercontent.com/D4RKONION/FAT/a8101eb02d079971ef7e194ac299b6b1bfcfe7c2/src/js/constants/framedata/SF6FrameData.json",
     "sha256": "8342eb57be0cf8d93beac9af18efb3aba171498145eaa5252ffa1cc80be765d1",
     "correction": "https://shoryu.site/character/ryu",
-    "patch": "https://shoryu.site/character/ryu"
+    "patch": "https://shoryu.site/character/ryu",
+    "moveCorrections": {
+      "623HP": "https://dood.gg/en/street-fighter-6/ryu/Shoryuken/"
+    }
   },
   "movement": {
     "walkForward": 0.047,
@@ -494,6 +497,7 @@
       "specialCancel": false,
       "confirm": null,
       "starterPenalty": 0,
+      "crossUp": true,
       "airborne": true,
       "recovery": null,
       "total": null,
@@ -521,6 +525,7 @@
       "specialCancel": false,
       "confirm": null,
       "starterPenalty": 0,
+      "crossUp": true,
       "airborne": true,
       "recovery": null,
       "total": null,
@@ -623,6 +628,18 @@
       "specialCancel": false,
       "confirm": null,
       "starterPenalty": 30,
+      "airborneFrames": [
+        7,
+        35
+      ],
+      "antiAirFrames": [
+        1,
+        14
+      ],
+      "landingRecovery": 12,
+      "lateActiveFrom": 4,
+      "lateDamage": 800,
+      "lateHitstop": 13,
       "knockdown": 38,
       "recovery": 33,
       "total": 47,
@@ -639,6 +656,18 @@
       "specialCancel": false,
       "confirm": null,
       "starterPenalty": 30,
+      "airborneFrames": [
+        8,
+        45
+      ],
+      "antiAirFrames": [
+        1,
+        9
+      ],
+      "landingRecovery": 12,
+      "lateActiveFrom": 4,
+      "lateDamage": 800,
+      "lateHitstop": 13,
       "knockdown": 34,
       "recovery": 42,
       "total": 57,
@@ -655,11 +684,23 @@
       "specialCancel": false,
       "confirm": null,
       "starterPenalty": 30,
+      "airborneFrames": [
+        9,
+        50
+      ],
+      "antiAirFrames": [
+        1,
+        8
+      ],
+      "landingRecovery": 12,
+      "lateActiveFrom": 3,
+      "lateDamage": 800,
+      "lateHitstop": 13,
       "knockdown": 37,
       "recovery": 46,
       "total": 62,
       "hit": null,
-      "block": -39
+      "block": -36
     },
     "214LK": {
       "name": "Light Tatsumaki",

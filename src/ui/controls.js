@@ -86,7 +86,7 @@ export function bindInputs({ onDirection, onAttack, onState, onCommand, onBlur }
     if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return
     if (e.target.closest('select, input') && !keys[e.code]?.toString().match(/[PK]/)) return
     if (e.code === 'Space' && e.target.matches('button:focus-visible')) return
-    if (!(e.code in keys) && !['Space','Period','KeyR','KeyH','KeyF','KeyP'].includes(e.code)) return
+    if (!(e.code in keys) && !['Space','Period','KeyR','KeyH','KeyF','KeyP','KeyB'].includes(e.code)) return
     e.preventDefault()
     if (e.repeat) return
     if (keys[e.code]) press(e.code, keys[e.code],e.timeStamp)

@@ -7,10 +7,11 @@
 | [3. Timing](timing.md) | Startup, freeze, first actionable tick, links and cancels | Calculated boundaries |
 | [4. Contact](contact.md) | Both action clocks, counter bonuses, block recovery, chains and damage | Checked against example totals and public observations |
 | [5. Route audit](routes.md) | Combo evidence, recovery skipped, target branches and Drive cancels | Published examples and explicit estimates |
+| [6. Spacing and collision](collision.md) | Hitbox references, jab pushback, cross-ups, Shoryuken and a comparison plan | Original geometry checked against selected examples |
 
 ## One drill, from button to damage
 
-At full speed a tick lasts 16⅔ ms. Animation, wall time and display refresh never supply move data. The browser samples a fixed clock on input and paint. It continues to read directions and button edges during hitstop. The input reader resolves a command. The session checks execution timing, and the defender's first actionable tick determines whether the next strike links. At point-blank range a grounded move with startup `s` beginning on tick `t` makes first contact at `t + s − 1`.
+At full speed a tick lasts 16⅔ ms. The engine and pose sampler use the same simulation tick, independent of display refresh. The browser samples a fixed clock on input and paint. It continues to read directions and button edges during hitstop. The input reader resolves a command. The session checks execution timing, and the defender's first actionable tick determines whether the next strike links. At point-blank range a grounded move with startup `s` beginning on tick `t` makes first contact at `t + s − 1`.
 
 For an example run `node scripts/trace.js 3 2026-12-17`. The script feeds the demo's button decisions through the same session as a drill and prints one JSON object per tick. The first strike starts at 0. Ready counts describe the remaining time to ordinary recovery, excluding any future cancellation.
 
@@ -30,16 +31,16 @@ The CPU meter distinguishes hitstop, hitstun, blockstun and knockdown. A gap in 
 
 ## Movement and spacing
 
-[Movement](../src/engine/movement.js) uses one world clock per session. Idle movement continues between attempts. The attack counter starts at the first button and the demo records the resulting positions for frame stepping. The camera follows the midpoint with a margin. Its scale and the length of a drawn limb have no effect on contact.
+[Movement](../src/engine/movement.js) uses one world clock per session. Idle movement continues between attempts. The attack counter starts at the first button and the demo records the resulting positions for frame stepping. The camera can pan horizontally. Its scale and floor depend only on viewport size. Contact is calculated in world coordinates before drawing.
 
-- The current training scale is 112 canvas units per source unit. Roots start 196 units apart. The collision minimum is 148 units and the stage edges are ±492. Reach uses `148 + 112 × (range − 0.32)`. The offset, widths and boundaries are estimates.
+- The current training scale is 112 world units per source unit. Roots start 164 units apart. The collision minimum is 148 units and the stage edges are ±492. The reach limit uses `148 + 112 × (range − 0.32)`. The offset, widths and boundaries are estimates.
 - Walking uses the distance per tick from the selected snapshot. A dash uses its listed duration and distance with a decelerating curve. A jump has four preparation ticks, 38 ticks in a parabolic arc and three landing ticks. During descent overlapping fighters separate over eight ticks. Facing changes on landing. Only one air normal is available per jump.
-- Grounded reach is evaluated when a move is accepted. A jumping normal checks projected active frames against a height threshold. A hit pushes the dummy over five unfrozen ticks. A corner transfers the remaining push to the attacker. These rules model spacing without per-frame hitboxes.
+- [Melee contact](collision.md) checks each projected active tick for an overlap between a strike and the standing target. Pushback depends on the move and outcome. It takes six unfrozen ticks and transfers to the attacker at the corner. Projectile arrival still uses a distance estimate.
 - The simulator has six Drive bars. A cancel spends three and adds a shared freeze and a moving phase. Reset restores the bars. See the [Drive assumptions](routes.md#cancel-drive-rush).
 
 ## Browser timing check
 
-In a local headless Chrome run at 1440 × 900, the first drill played with a median animation callback interval of 16.7 ms and a 95th percentile of 16.8 ms over 150 intervals. No interval exceeded 25 ms. A separate batch of 4,000 attempts across the eight routes processed 475,000 simulation ticks including state inspection in about 129 ms after warmup. The batch excludes input devices, drawing, network time and presentation. These figures describe this run only. To compare machines, run the same eight routes cyclically in a foreground page, measure the simulation batch with `performance.now()`, then measure successive `requestAnimationFrame` timestamps during a demo. A high-speed camera or device timestamps are still needed for physical input latency.
+In a local headless Chrome run at 1440 × 900, the first drill played with a median animation callback interval of 16.7 ms and a 95th percentile of 16.8 ms over 150 intervals. No interval exceeded 25 ms. A separate batch of 4,000 attempts across the eight routes processed 475,000 simulation ticks including state inspection in about 184 ms after warmup. The batch excludes input devices, drawing, network time and presentation. These figures describe this run only. To compare machines, run the same eight routes cyclically in a foreground page, measure the simulation batch with `performance.now()`, then measure successive `requestAnimationFrame` timestamps during a demo. A high-speed camera or device timestamps are still needed for physical input latency.
 
 ## What still needs measurement
 

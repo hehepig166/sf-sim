@@ -26,6 +26,7 @@ For the first combo, select **Combo drills → Low kick cancel**. At the startin
 - **Inputs** shows the newest changes first. The number is the hold duration in simulation ticks. The circle means neutral.
 - **Frames** adds button windows and the two action tracks. F0 is the first attack. Walking, dashes and jumps also run while the attack counter is idle.
 - **Free practice** and drills run the same moves. A legal move outside a drill still executes. The dummy guards gaps in a string. Both modes allow special cancels, light chains, target combos and Drive Rush cancels. For the latter, double-tap forward or press **Shift** or both medium buttons at neutral or forward. Each costs three bars.
+- **B** toggles [practice boxes](docs/collision.md). Red shows melee attacks, orange marks contact, blue shows vulnerable areas and gray shows body width. Choose **Hold left** or **Hold right** in free practice to test jumping light and medium kick cross-ups.
 - **Controls** lists gamepad and touch controls. On a standard gamepad, use the D-pad or left stick, X/Y/RB for punches, A/B/RT for kicks and LB for a Drive cancel.
 
 Blue, yellow and red mean light, medium and heavy. Follow arrows in sequence and attack with the last direction at the plus sign. The original fist and foot drawings follow [the Classic strength convention](https://www.reddit.com/r/StreetFighter/comments/1h7elyu/). Drill arrows reverse after you cross sides.
@@ -34,7 +35,7 @@ Blue, yellow and red mean light, medium and heavy. Follow arrows in sequence and
 
 Phase one has 30 input variants, eight drills and two selectable snapshots. The [December 17 version](data/ryu/2026-12-17.json) combines a pinned [FAT](https://github.com/D4RKONION/FAT) baseline with reviewed [patch changes](https://dood.gg/en/street-fighter-6/patch-notes/). The [October version](data/ryu/2026-10-22.json) remains available in Settings. See the [update and rollback instructions](docs/sources.md#update-or-roll-back).
 
-[Route notes](docs/routes.md) distinguish public examples from inferred combinations. Walking speeds and movement durations come from the snapshots. Reach, jump contact, pushback, projectile travel, cancel edges and some Drive timings are estimates. Exact controller latency and in-game parity require matching recordings. OD, supers, Denjin, full Drive and juggle rules, other specials and Ingrid remain outside this build. See [validation and remaining work](docs/README.md).
+[Route notes](docs/routes.md) distinguish public examples from inferred combinations. Walking speeds and movement durations come from the snapshots. [Collision notes](docs/collision.md) explain the original per-tick boxes, jab spacing and uppercut timing. Reach, jump contact, pushback, projectile travel, cancel edges and some Drive timings are estimates. Exact controller latency and in-game parity require matching recordings. OD, supers, Denjin, full Drive and juggle rules, other specials and Ingrid remain outside this build. See [validation and remaining work](docs/README.md).
 
 ## Repository
 

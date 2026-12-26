@@ -1,0 +1,50 @@
+// Local action ticks count from 1, and stop while the attacker is frozen.
+// Scene positions, collision probes and the pose sampler share this clock.
+export function actionTick(a, frame) {
+  let elapsed = frame - a.start + 1
+  if (!a.move.projectile) {
+    for (const e of a.events) elapsed -= Math.max(0, Math.min(e.stop,frame-e.frame))
+  }
+  return elapsed
+}
+
+export function activeIndex(move,t) {
+  if (move.projectile) return t === move.startup ? 0 : -1
+  return (move.hits ?? [move]).findIndex(h => t>=h.startup && t<h.startup+h.active)
+}
+
+function uppercutProgress(move,t) {
+  const [lift,last] = move.airborneFrames
+  if (t < lift) return .4+.05*(t-move.startup)
+  if (t <= last) {
+    const u = (t-lift+1)/(last-lift+2)
+    return u<.5 ? .5+.2*u : .6+.3*(u-.5)
+  }
+  const v = (t-last-1)/move.landingRecovery
+  return .8+.2*v
+}
+
+export function progressAt(move,t) {
+  const {startup,active,hits} = move
+  if (t<startup) return .4*t/startup
+  if (move.airborneFrames) return uppercutProgress(move,t)
+  const recovery = startup+(active ?? 1)
+  if (t>=recovery) {
+    const duration = move.airborne ? 6 : move.recovery
+    return Math.min(1,.6+.4*(t-recovery)/duration)
+  }
+  if (hits) {
+    const second = hits[1].startup
+    return t<second ? .4+.15*(t-startup)/(second-startup) : .55+.05*(t-second)/hits[1].active
+  }
+  return .4+.2*(t-startup)/(active ?? 1)
+}
+
+// Original arc heights and travel, separate from the published timing.
+const arcs = { '623LP':[95,30], '623MP':[129,45], '623HP':[148,60] }
+export function uppercutOffset(id,move,t) {
+  const [height,travel] = arcs[id]
+  const [lift,last] = move.airborneFrames
+  const u = Math.max(0,Math.min(1,(t-lift+1)/(last-lift+2)))
+  return {y:4*height*u*(1-u),x:travel*u*(2-u)}
+}
