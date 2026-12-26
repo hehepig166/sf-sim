@@ -6,12 +6,13 @@
 | [2. Inputs](inputs.md) | Direction history, command overlap, button edges and Classic controls | Mix of documented and observed timings |
 | [3. Timing](timing.md) | Startup, freeze, first actionable tick, links and cancels | Calculated boundaries |
 | [4. Contact](contact.md) | Both action clocks, counter bonuses, block recovery, chains and damage | Checked against example totals and public observations |
+| [5. Route audit](routes.md) | Combo evidence, recovery skipped, target branches and Drive cancels | Published examples and explicit estimates |
 
 ## One drill, from button to damage
 
-At full speed a tick lasts 16⅔ ms. Animation, wall time and display refresh never supply move data. The browser samples a fixed clock on input and paint. It continues to read directions and button edges during hitstop. The input reader resolves a command. The session checks execution timing, and the defender's first actionable tick determines whether the next strike links. A move with startup `s` beginning on tick `t` makes first contact at `t + s − 1`.
+At full speed a tick lasts 16⅔ ms. Animation, wall time and display refresh never supply move data. The browser samples a fixed clock on input and paint. It continues to read directions and button edges during hitstop. The input reader resolves a command. The session checks execution timing, and the defender's first actionable tick determines whether the next strike links. At point-blank range a grounded move with startup `s` beginning on tick `t` makes first contact at `t + s − 1`.
 
-For an example run `node scripts/trace.js 1 2026-12-17`. The script feeds the demo's button decisions through the same session as a drill and prints one JSON object per tick. The first strike starts at 0. Ready counts describe the remaining time to ordinary recovery, excluding any future cancellation.
+For an example run `node scripts/trace.js 3 2026-12-17`. The script feeds the demo's button decisions through the same session as a drill and prints one JSON object per tick. The first strike starts at 0. Ready counts describe the remaining time to ordinary recovery, excluding any future cancellation.
 
 | Tick | Event | Why it matters |
 | ---: | --- | --- |
@@ -27,6 +28,19 @@ For an example run `node scripts/trace.js 1 2026-12-17`. The script feeds the de
 
 The CPU meter distinguishes hitstop, hitstun, blockstun and knockdown. A gap in a string lets the dummy guard. A missed input during a drill reports the attempted button timing. A whiff uses whiff recovery and disables contact cancels. The pose rig interpolates local joint targets and reads action phase from the engine. It contains no frame counts or collision decisions.
 
+## Movement and spacing
+
+[Movement](../src/engine/movement.js) uses one world clock per session. Idle movement continues between attempts. The attack counter starts at the first button and the demo records the resulting positions for frame stepping. The camera follows the midpoint with a margin. Its scale and the length of a drawn limb have no effect on contact.
+
+- The current training scale is 112 canvas units per source unit. Roots start 196 units apart. The collision minimum is 148 units and the stage edges are ±492. Reach uses `148 + 112 × (range − 0.32)`. The offset, widths and boundaries are estimates.
+- Walking uses the distance per tick from the selected snapshot. A dash uses its listed duration and distance with a decelerating curve. A jump has four preparation ticks, 38 ticks in a parabolic arc and three landing ticks. During descent overlapping fighters separate over eight ticks. Facing changes on landing. Only one air normal is available per jump.
+- Grounded reach is evaluated when a move is accepted. A jumping normal checks projected active frames against a height threshold. A hit pushes the dummy over five unfrozen ticks. A corner transfers the remaining push to the attacker. These rules model spacing without per-frame hitboxes.
+- The simulator has six Drive bars. A cancel spends three and adds a shared freeze and a moving phase. Reset restores the bars. See the [Drive assumptions](routes.md#cancel-drive-rush).
+
+## Browser timing check
+
+In a local headless Chrome run at 1440 × 900, the first drill played with a median animation callback interval of 16.7 ms and a 95th percentile of 16.8 ms over 150 intervals. No interval exceeded 25 ms. A separate batch of 4,000 attempts across the eight routes processed 475,000 simulation ticks including state inspection in about 129 ms after warmup. The batch excludes input devices, drawing, network time and presentation. These figures describe this run only. To compare machines, run the same eight routes cyclically in a foreground page, measure the simulation batch with `performance.now()`, then measure successive `requestAnimationFrame` timestamps during a demo. A high-speed camera or device timestamps are still needed for physical input latency.
+
 ## What still needs measurement
 
 The tests check the consistency of this model. They cannot establish parity with an unrecorded game session.
@@ -35,7 +49,7 @@ The tests check the consistency of this model. They cannot establish parity with
 | --- | --- | --- |
 | 1 | Which command, button and freeze boundaries match at 60 Hz? | Record input history, cancel indicators and both frame meters at the same game version. Compare the center, both edges and adjacent failures for each drill. Keep successful and failed traces. |
 | 2 | Does a legal cancel actually reach? | Compare the same sequence at several starting ranges and on later active frames. Measure pushback and projectile arrival using visible training markers. |
-| 3 | Which branches need new state? | Test rapid chains, launch and landing, then OD, Denjin, supers and Drive cancels one route at a time. Keep resource costs, freeze, movement and scaling as separate observations. |
+| 3 | Which branches need new state? | Measure chains, landing and Drive cancels, then add launch, OD, Denjin and supers one route at a time. Keep resource costs, freeze, movement and scaling as separate observations. |
 | 4 | Which rules transfer to Ingrid? | Start phase two with a zero-stock grounded control. Vary stock and release timing only after reproducing that control. See [Ingrid notes](timing.md#phase-2--ingrid). |
 
 No reference game recordings were available during this pass. Where counts disagree, keep the original source and a dated correction. [The training-mode measurement procedure](https://note.com/gigi5308/n/n89289d847ba6?hl=en) gives an independent way to establish the final accepted input. Counting the contact tick or starting immediately after it can shift an edge by one. The current assumption uses `contact + confirm − 1` inclusive with four ticks of pre-contact allowance. A matched trace should decide this before widening any window.

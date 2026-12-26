@@ -7,8 +7,8 @@ const art = {
       <path class="cut" d="m7 14-1 4m4-4-1 3m4-2-1 2m4 2 5 3m-1-8 2-4"/> `
 }
 const strength = {L:'Light',M:'Medium',H:'Heavy'}
-const angle = {1:225,2:180,3:135,4:270,6:90}
-const directionName = {1:'down-back',2:'down',3:'down-forward',4:'back',6:'forward'}
+const angle = {1:225,2:180,3:135,4:270,6:90,7:315,8:0,9:45}
+const directionName = {1:'down-back',2:'down',3:'down-forward',4:'back',6:'forward',7:'up-left',8:'up',9:'up-right'}
 export function attackIcon(button) {
   const [weight,kind] = button
   const name = strength[weight] + (kind === 'P' ? ' punch' : ' kick')

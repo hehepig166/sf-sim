@@ -1,3 +1,4 @@
+import { lastImpact } from '../engine/contact.js'
 import { phase, defenderPhase } from '../engine/timing.js'
 import { directionIcon, attackIcon } from './notation.js'
 
@@ -11,26 +12,33 @@ export function makeMeter() {
   const cursor = byId('cursor')
   let lastKey
   const inputs = []
-  function display() {
-    history.innerHTML = inputs.map(({id,frame}) => typeof id === 'string'
-      ? '<b>'+attackIcon(id)+'<small>F'+frame+'</small></b>' : directionIcon(id)).join('')
+  function push(dir, buttons, tick) {
+    const key = dir+buttons.join('')
+    if (inputs[0]?.key === key || (!inputs.length && key === '5')) return
+    inputs.unshift({key,dir,buttons,tick})
+    inputs.splice(24)
+    history.innerHTML = inputs.map(({dir,buttons,tick},i) => {
+      const arrow = dir === 5 ? '<i class="neutral" aria-label="Neutral"></i>' : directionIcon(dir)
+      const duration = i ? Math.min(999, Math.max(1,inputs[i-1].tick-tick)) : 1
+      return '<div><small>'+duration+'</small>'+arrow+buttons.map(attackIcon).join('')+'</div>'
+    }).join('')
   }
-  function push(id,frame) {
-    if (id === 5) return
-    inputs.unshift({id,frame})
-    inputs.splice(18)
-    display()
-  }
-  function clear() { inputs.length = 0; display() }
+  function clear() { inputs.length = 0; history.replaceChildren() }
   byId('clear').onclick = clear
 
-  function update(session) {
+  function update(session,tick) {
+    if (inputs.length && !byId('history').hidden) {
+      const count = history.firstElementChild.firstElementChild
+      const value = String(Math.max(1, Math.min(999,tick-inputs[0].tick+1)))
+      if (count.textContent !== value) count.textContent = value
+    }
+    if (byId('meter').hidden) return
     const actions = session.last ? session.actions : session.example
     const last = actions.at(-1)
-    const end = Math.max(last?.end ?? 0,last?.defenderEnd ?? 0)
+    const end = Math.max(last?.rush?.end ?? last?.end ?? 0,last?.defenderEnd ?? 0)
     const size = Math.ceil(Math.max(60, Math.min(160, end)) / 10) * 10
     const start = Math.max(0,end-size)
-    const key = actions.map(a => a.id+a.start+a.outcome+a.end+a.defenderEnd).join('/')
+    const key = actions.map(a => [a.id,a.start,a.contact,a.outcome,a.end,a.defenderEnd,a.rush?.start].join(':')).join('/')
     if (key !== lastKey) {
       lastKey = key
       seek.min = start
@@ -41,7 +49,7 @@ export function makeMeter() {
       const attacker = [], defender = []
       for (let t = start; t < start + size; t++) {
         const a = actions.findLast(a => a.start <= t)
-        const hit = actions.findLast(a => a.contact <= t)
+        const hit = lastImpact(actions,t)?.action
         attacker.push('<span class="'+phase(a,t)+'"></span>')
         defender.push('<span class="'+defenderPhase(hit,t)+'"></span>')
       }
@@ -57,10 +65,14 @@ export function makeMeter() {
     cursor.style.left = 100*(f-start)/size + '%'
     seek.value = f
     const a = actions.findLast(a => a.start <= f)
-    const hit = actions.findLast(a => a.contact <= f)
-    const state = (name, end) => name === 'idle' ? 'ready' : name+' · '+(end-f)+'f to act'
-    byId('readings').textContent = !session.last && last ? 'Demo preview · Drag to inspect'
-      : 'P1 '+state(phase(a,f),a?.end)+'   /   CPU '+state(defenderPhase(hit,f),hit?.defenderEnd)
+    const hit = lastImpact(actions,f)
+    const state = (name, end) => name === 'idle' ? 'ready' : name+' · '+Math.max(0,end-f)+'f to act'
+    const p1 = state(phase(a,f),a?.rush?.ready ?? a?.end)
+    const cpu = state(defenderPhase(hit?.action,f),hit?.event.until)
+    const advantage = !a || a.advantage == null || a.rush || f < a.contact ? '' :
+      '   /   '+(a.knockdown ? 'KD ' : '')+(a.advantage>0 ? '+' : '')+a.advantage+'f'
+    byId('readings').textContent = !session.last && last ? 'Demo preview'
+      : 'P1 '+p1+'   /   CPU '+cpu+advantage
   }
   return { push, clear, update }
 }

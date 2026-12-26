@@ -1,13 +1,13 @@
 import { direction } from '../engine/input.js'
 import { attackIcon, directionIcon } from './notation.js'
 
-const keys = { KeyA:4, ArrowLeft:4, KeyS:2, ArrowDown:2, KeyD:6, ArrowRight:6,
+const keys = { KeyW:8, ArrowUp:8, ShiftLeft:'DR', ShiftRight:'DR', KeyA:4, ArrowLeft:4, KeyS:2, ArrowDown:2, KeyD:6, ArrowRight:6,
   KeyU:'LP',KeyI:'MP',KeyO:'HP',KeyJ:'LK',KeyK:'MK',KeyL:'HK' }
-const angles = { 1:'Down-back',2:'Down',3:'Down-forward',4:'Back',6:'Forward' }
+const angles = { 7:'Up-left',8:'Up',9:'Up-right', 1:'Down-back',2:'Down',3:'Down-forward',4:'Back',6:'Forward' }
 const attack = id => typeof id === 'string'
 const shortcut = id => Object.keys(keys).find(code => keys[code] === id)?.slice(-1) ?? ''
 
-export function bindInputs({ onDirection, onAttack, onCommand, onBlur }) {
+export function bindInputs({ onDirection, onAttack, onState, onCommand, onBlur }) {
   const held = new Map()
   const buttons = new Map()
   const directions = document.getElementById('directions')
@@ -17,18 +17,22 @@ export function bindInputs({ onDirection, onAttack, onCommand, onBlur }) {
   function apply(stamp) {
     const all = [...held.values()]
     const has = (...ids) => ids.some(id => all.includes(id))
-    const next = direction(has(4,1), has(2,1,3), has(6,3))
+    const next = direction(has(4,1,7), has(2,1,3), has(6,3,9), has(7,8,9))
     if (dir !== next) {
       dir = next
       onDirection(dir,stamp)
     }
+    onState(dir,[...new Set(all.filter(attack).flatMap(k => k === 'DR' ? ['MP','MK'] : [k]))],stamp)
     for (const [id, el] of buttons) el.classList.toggle('pressed', has(id) || dir === id)
   }
   function press(source, id, stamp) {
     if (held.get(source) === id) return
     held.set(source, id)
     apply(stamp)
-    if (attack(id)) onAttack(id,stamp)
+    if (attack(id)) {
+      const chord = ['MP','MK'].includes(id) && [...held.values()].includes(id==='MP' ? 'MK' : 'MP')
+      onAttack(chord ? 'DR' : id,stamp)
+    }
   }
   function release(source,stamp) {
     if (held.delete(source)) apply(stamp)
@@ -38,7 +42,15 @@ export function bindInputs({ onDirection, onAttack, onCommand, onBlur }) {
     apply()
   }
 
-  for (const id of [4,6,1,2,3,'LP','MP','HP','LK','MK','HK']) {
+  const rush = document.getElementById('rush')
+  buttons.set('DR',rush)
+  rush.onpointerdown = e => {
+    rush.setPointerCapture(e.pointerId)
+    press(e.pointerId,'DR',e.timeStamp)
+  }
+  rush.onlostpointercapture = e => release(e.pointerId,e.timeStamp)
+  rush.onclick = e => { if (!e.detail) { press('assist','DR'); release('assist') } }
+  for (const id of [7,8,9,4,6,1,2,3,'LP','MP','HP','LK','MK','HK']) {
     const button = document.createElement('button')
     const label = angles[id] || id
     const key = shortcut(id)
@@ -67,14 +79,14 @@ export function bindInputs({ onDirection, onAttack, onCommand, onBlur }) {
     const rect = directions.getBoundingClientRect()
     const x = (e.clientX - rect.left) / rect.width
     const y = (e.clientY - rect.top) / rect.height
-    const dir = y > .45 ? (x < .33 ? 1 : x > .67 ? 3 : 2) : (x < .5 ? 4 : 6)
+    const dir = direction(x < .34, y > .62, x > .66, y < .32)
     press(e.pointerId, dir,e.timeStamp)
   })
   window.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return
     if (e.target.closest('select, input') && !keys[e.code]?.toString().match(/[PK]/)) return
     if (e.code === 'Space' && e.target.matches('button:focus-visible')) return
-    if (!(e.code in keys) && !['Space','Period','KeyR'].includes(e.code)) return
+    if (!(e.code in keys) && !['Space','Period','KeyR','KeyH','KeyF','KeyP'].includes(e.code)) return
     e.preventDefault()
     if (e.repeat) return
     if (keys[e.code]) press(e.code, keys[e.code],e.timeStamp)
@@ -82,14 +94,14 @@ export function bindInputs({ onDirection, onAttack, onCommand, onBlur }) {
   })
   window.addEventListener('keyup', e => release(e.code,e.timeStamp))
   window.addEventListener('blur', () => { clear(); onBlur() })
-  const mapped = ['LK','MK','LP','MP',null,'HP',null,'HK']
+  const mapped = ['LK','MK','LP','MP','DR','HP',null,'HK']
   let resetHeld = false
   function poll() {
     const pad = Array.from(navigator.getGamepads?.() ?? []).find(p => p?.mapping === 'standard')
     if (!pad && ![...held.keys()].some(k => String(k).startsWith('pad'))) return
     const down = i => !!pad?.buttons[i]?.pressed
     const x = pad?.axes[0] ?? 0, y = pad?.axes[1] ?? 0
-    const value = direction(down(14)||x<-.45, down(13)||y>.45, down(15)||x>.45)
+    const value = direction(down(14)||x<-.45, down(13)||y>.45, down(15)||x>.45,down(12)||y<-.45)
     if (value !== 5) press('pad-dir',value)
     else release('pad-dir')
     mapped.forEach((id,i) => {

@@ -69,7 +69,7 @@ test('a defender can block a gap even if execution was legal', () => {
 })
 
 test('grounded damage anchors count only landed moves and the first counter bonus', () => {
-  for (const [i,damage] of [1760,1200,1060,1920,2200].entries()) {
+  for (const [i,damage] of [1060,1200,1760,1920,2200,1800,1290,2320].entries()) {
     const actions = preview(moves,drills[i].route,policy)
     const t = actions.at(-1).contact
     assert.equal(totals(actions,t-1).hits,actions.length-1)

@@ -1,26 +1,28 @@
 import { Session } from './engine/session.js'
 import { CommandReader } from './engine/input.js'
 import { FrameClock } from './engine/clock.js'
-import { inspect } from './engine/contact.js'
+import { relative } from './engine/movement.js'
+import { inspect, lastImpact } from './engine/contact.js'
 import { drills, policy } from './drills.js'
 import { icon } from './ui/icons.js'
 import { makeStage } from './ui/stage.js'
 import { notation } from './ui/notation.js'
-import { nextWindow } from './engine/timing.js'
+import { nextWindow, cancelWindow } from './engine/timing.js'
 import { makeMeter } from './ui/meter.js'
 import { bindInputs } from './ui/controls.js'
-import { moveTable, settings, help, signed } from './ui/dialogs.js'
+import { moveTable, settings, help } from './ui/dialogs.js'
 
 const $ = id => document.getElementById(id)
 const pad = n => String(n).padStart(2,'0')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const dialog = $('dialog')
 const meter = makeMeter()
+for (const el of document.querySelectorAll('.drive')) el.innerHTML = '<span></span>'.repeat(6)
 const draw = makeStage($('fighters'))
 for (const item of document.querySelectorAll('[data-icon]')) item.outerHTML = icon(item.dataset.icon)
 
 let index, data, session, reader, controls
-let choice = 0, free = false, paused = false
+let choice = 0, free = true, paused = false
 const clock = new FrameClock()
 let audio, sound = false, dir = 5, tick = 0, speed = 1
 let historyFrame = -1, lastStats
@@ -51,6 +53,7 @@ function reset() {
   reader = new CommandReader(policy)
   reader.set(dir,tick)
   session.reset()
+  session.direction(dir)
   meter.clear()
   clock.fraction = 0
   setPause(false)
@@ -60,18 +63,15 @@ function reset() {
 function setup() {
   const drill = drills[choice]
   lastStats = null
-  session = new Session(data.moves, free ? [] : drill.route, policy, $('condition').value)
+  session = new Session(data.moves, free ? [] : drill.route, policy, $('condition').value, data.movement)
   $('guided').setAttribute('aria-pressed', !free)
   $('free').setAttribute('aria-pressed', free)
-  $('lesson').hidden = free
   $('practice').hidden = !free
-  $('number').innerHTML = 'DRILL ' + pad(choice+1) + '<span> / ' + pad(drills.length) + '</span>'
+  write('number',pad(choice+1)+' / '+pad(drills.length))
   $('title').textContent = drill.title
-  $('hint').textContent = drill.hint
   $('steps').innerHTML = drill.route.map((id,n) => {
-    const detail = n === 0 ? 'Starter · '+data.moves[id].startup+'f startup' : ''
-    return `<li><span class="num">${n+1}</span><div class="move">${data.moves[id].name}
-      <small>${detail}</small></div>${notation(id)}</li>`
+    const m = data.moves[id]
+    return '<li title="'+m.name+'">'+notation(id)+'<small>'+(n ? '' : m.startup+'f startup')+'</small></li>'
   }).join('')
   reset()
 }
@@ -90,105 +90,99 @@ function demoInputs() {
     historyFrame = -1
     meter.clear()
   }
+  const record = (d,buttons,t) => {
+    if (t > historyFrame && t <= session.frame) meter.push(d,buttons,t)
+  }
   for (const {id,press} of session.actions) {
-    const directions = id.slice(0,-2)
-    for (const [n,d] of [...directions].entries()) {
-      const at = Math.max(0,press - 2*(directions.length - 1 - n))
-      if (at > historyFrame && at <= session.frame) meter.push(Number(d))
-    }
-    if (press > historyFrame && press <= session.frame) meter.push(id.slice(-2),press)
+    const directions = [...id.slice(0,-2)].map(Number)
+    directions.slice(0,-1).forEach((d,n) => record(d,[],press-2*(directions.length-1-n)))
+    record(directions.at(-1),[id.slice(-2)],press)
+    record(5,[],press+2)
   }
   historyFrame = session.frame
 }
 
+const labels = {cancel:'Special cancel',link:'Link',target:'Target combo',chain:'Light chain',rush:'Drive Rush'}
 function feedback() {
-  const { result, frame, last, demo, expected, window:w } = session
+  const { result, demo } = session
   const name = id => data.moves[id]?.name ?? 'unsupported move'
-  if (demo && session.replay) return paused ? 'Replay paused' : 'Replay'
-  if (demo) return paused ? 'Demo paused' : ''
+  if (demo) return ''
   if (result) {
     switch (result.kind) {
-      case 'early': return result.by + 'f early · Wait before ' + name(result.id)
-      case 'late': return result.by + 'f late · Press ' + name(result.id) + ' sooner'
-      case 'miss': return 'Missed ' + name(result.id) + ' · Try again'
-      case 'wrong': return 'Expected ' + name(result.expected)
-      case 'success': return 'Combo complete · ' + session.route.length + ' hits'
+      case 'early': return result.by + 'f early'
+      case 'late': return result.by + 'f late'
+      case 'miss': return 'Missed window'
+      case 'wrong': return 'Off route · Expected ' + name(result.expected)
+      case 'success': return 'Combo complete'
+      case 'gap': return 'Guarded gap'
     }
   }
-  if (session.notice) return session.notice
-  if (paused) return 'Paused'
-  if (last && expected && w) {
-    const action = w.kind === 'link' ? 'Link' : 'Cancel'
-    return action + ' → ' + name(expected) + ' · ' + w.open + '–' + w.close + 'f' + (frame >= w.open ? ' · Now' : '')
-  }
-  return ''
+  return session.notice
 }
 
-function showStats(action) {
-  if (lastStats === action) return
-  lastStats = action
-  const m = action?.move
-  const conditionHint = {burnout:'Adds four frames of blockstun. Chip damage and gauge changes are excluded.',
-    rush:'Start after a raw Drive Rush. The opening normal gains four frames of advantage.'}
-  $('lastmove').textContent = m?.name ?? 'Free practice'
-  $('freehint').textContent = m ? action.id + ' · ' + action.outcome + ' · ' +
-    (m.specialCancel && action.outcome !== 'whiff' ? 'Special cancel available' : 'No special cancel')
-    : conditionHint[session.opening] ?? 'Try a grounded move. The dummy guards gaps. Counter settings apply to supported normal openers.'
-  const stats = m ? {Startup:m.startup, Active:m.active ?? '—', Recovery:action.end-action.recovery,
-    'Advantage':action.advantage == null ? '—' : (action.knockdown ? 'KD ' : '')+signed(action.advantage),
-    'Hitstop':action.stop, 'Base damage':m.damage} : {}
-  $('stats').innerHTML = Object.entries(stats).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')
+function write(id,text) {
+  if ($(id).textContent !== text) $(id).textContent = text
 }
 
 function render() {
-  const { frame, actions, demo, result } = session
+  const {frame, actions, demo, result, position} = session
+  const hideLesson = free || position.y > 0
+  if ($('lesson').hidden !== hideLesson) $('lesson').hidden = hideLesson
+  $('steps').classList.toggle('mirrored',position.facing === -1)
   const live = actions.findLast(a => a.start <= frame)
-  const {hits,damage,attacker:now} = inspect(actions,frame)
+  const {hits, damage, attacker} = inspect(actions,frame)
   if (demo && !session.replay) demoInputs()
-  const status = paused ? 'Paused' : demo ? (session.replay ? 'Replay' : 'Demo') : now === 'idle' ? 'Ready' : now
-  if ($('status').textContent !== status) {
-    $('status').textContent = status
-    $('status').className = status !== 'Ready' ? 'playing' : ''
+  const status = paused ? 'Paused' : demo ? (session.replay ? 'Replay' : 'Demo')
+    : attacker !== 'idle' ? attacker : position.crouch ? 'Crouch' : position.pose === 'idle' ? 'Ready' : position.pose
+  write('status',status)
+  $('status').classList.toggle('playing',status !== 'Ready')
+  write('lastmove',live && frame < session.finish ? live.move.name : '')
+  write('feedback',feedback())
+  $('feedback').classList.toggle('good',result?.kind === 'success')
+  const a = actions.findLast(a => a.press <= frame)
+  const c = a && cancelWindow(a,{special:true},policy,frame)
+  const open = c && frame >= c.open && frame <= c.close
+  const cut = a?.transition && actions[actions.indexOf(a)-1].end - a.start
+  const cancel = open ? 'Cancel open · '+(c.close-frame+1)+'f'
+    : a?.rush && frame < a.rush.end ? 'Drive cancel · −3 bars'
+    : a?.transition && frame < a.start+32 ? labels[a.transition]+(cut > 0 ? ' · '+cut+'f skipped' : '') : ''
+  write('cancel',cancel)
+  $('cancel').classList.toggle('open',!!open)
+  if (lastStats !== hits+'/'+damage) {
+    lastStats = hits+'/'+damage
+    $('hits').innerHTML = hits ? '<b>'+hits+(hits===1?' HIT':' HITS')+'</b>'+damage+' DMG' : ''
+    $('life').style.width = Math.max(0,100-damage/100)+'%'
   }
-  const message = feedback()
-  if ($('feedback').textContent !== message) {
-    $('feedback').textContent = message
-    $('feedback').className = result?.kind === 'success' ? 'good' : ''
-  }
-  const count = hits ? hits + (hits === 1 ? ' hit' : ' hits') + ' · ' + damage : ''
-  if ($('hits').textContent !== count) $('hits').textContent = count
-  $('frame').textContent = 'F ' + String(frame).padStart(3,'0')
-  if (free) showStats(live)
-  else {
-    const pressed = result?.kind === 'wrong' && result.expected === session.route[0] ? 0
-      : actions.filter(a => a.press <= frame).length
+  for (const [i,bar] of [...$('drive').children].entries()) bar.classList.toggle('spent',i>=session.drive)
+  write('frame','F '+String(frame).padStart(3,'0'))
+  if (!free) {
+    let pressed = 0
+    while (actions[pressed]?.press <= frame && actions[pressed].id === session.route[pressed]) ++pressed
     for (const [n,li] of [...$('steps').children].entries()) {
       const state = n < pressed ? 'done' : n === pressed ? 'current' : ''
-      if (n > 0) {
-        const prev = actions[n-1]?.id === session.route[n-1] ? actions[n-1] : session.example[n-1]
-        const w = nextWindow(prev,data.moves,session.route[n],policy)
-        const label = (w.kind === 'link' ? 'Link' : 'Cancel')+' · F'+w.open+'–'+w.close
-        const detail = li.querySelector('small')
-        if (detail.textContent !== label) detail.textContent = label
-      }
-      if (li.className === state) continue
-      li.className = state
-      li.firstElementChild.innerHTML = state === 'done' ? icon('check') : n+1
+      if (li.className !== state) li.className = state
+      if (!n) continue
+      const prev = n<=pressed ? actions[n-1] : session.example[n-1]
+      const w = nextWindow(prev,data.moves,session.route[n],policy)
+      const label = w ? ({link:'Link',cancel:'Cancel',chain:'Chain',target:'Target'})[w.kind]+' F'+w.open+'–'+w.close : '—'
+      if (li.lastElementChild.textContent !== label) li.lastElementChild.textContent = label
     }
-    const label = session.replay ? 'Stop replay' : demo ? 'Stop demo' : 'Watch demo'
+    const label = demo ? 'Stop' : 'Demo'
     if ($('demo').textContent !== label) $('demo').innerHTML = icon(demo ? 'stop' : 'play')+label
   }
-  meter.update(session)
+  meter.update(session,demo && !session.replay ? frame : tick)
 }
 
-// The fixed clock is advanced before processing input as well as before paint.
-// Slow motion changes the wall-clock rate, never the number of ticks in a move.
 function advance() {
   ++tick
+  const facing = session.body.facing
   session.tick()
-  if (session.demo && session.frame >= Math.max(session.last.end+30,session.last.defenderEnd)) session.frame = 0
-  const hit = session.actions.find(a => a.contact === session.frame)
-  if (hit && hit.outcome !== 'whiff') hitSound(hit.id.includes('H'))
+  if (facing !== session.body.facing) {
+    reader = new CommandReader(policy)
+    reader.set(relative(dir,session.body.facing),tick)
+  }
+  const hit = lastImpact(session.actions,session.frame)
+  if (hit?.event.frame === session.frame) hitSound(hit.action.id.includes('H'))
 }
 
 function sync(stamp = performance.now()) {
@@ -199,11 +193,11 @@ function sync(stamp = performance.now()) {
 }
 
 function loop() {
-  const before = session.frame
+  const before = tick
   if (!dialog.open) controls.poll()
   sync()
-  if (session.frame !== before) render()
-  draw(session,reduced ? 0 : tick/60,dir < 4 && !session.demo)
+  if (tick !== before) render()
+  draw(session,reduced ? 0 : tick/60)
   requestAnimationFrame(loop)
 }
 
@@ -244,31 +238,55 @@ function options() {
 }
 
 function connect() {
+  const flags = {history:true,meter:false,pad:matchMedia('(pointer:coarse), (max-width:680px)').matches}
+  for (const [name,initial] of Object.entries(flags)) {
+    const toggle = $('toggle-'+name)
+    const key = 'sf-sim.'+name
+    let visible = initial
+    try { visible = JSON.parse(localStorage.getItem(key)) ?? initial } catch {}
+    function show() {
+      $(name).hidden = !visible
+      toggle.setAttribute('aria-pressed',visible)
+      render()
+    }
+    toggle.onclick = () => {
+      visible = !visible
+      try { localStorage.setItem(key,JSON.stringify(visible)) } catch {}
+      show()
+    }
+    show()
+  }
   controls = bindInputs({
     onDirection(value,stamp) {
       sync(stamp)
       dir = value
-      reader.set(dir,tick)
-      if (!session.demo) meter.push(dir)
+      if (session.demo && dir !== 5) reset()
+      session.direction(dir)
+      reader.set(relative(dir,session.body.facing),tick)
+    },
+    onState(value,buttons,stamp) {
+      sync(stamp)
+      if (session.demo && buttons.length) reset()
+      if (!session.demo) {
+        meter.push(value,buttons,tick)
+      }
     },
     onAttack(button,stamp) {
       sync(stamp)
-      if (session.demo) {
-        setPause(false)
-        meter.clear()
-        meter.push(dir)
-      }
-      session.press(reader.press(button,tick))
-      meter.push(button,session.frame)
+      if (button === 'DR' && ![5,6].includes(relative(dir,session.body.facing))) {
+        session.notice = 'Drive cancel · Release down or back'
+      } else session.press(button === 'DR' ? button : reader.press(button,tick))
       render()
     },
     onCommand(code) {
       if (code === 'Space') $('pause').click()
       if (code === 'Period') step()
       if (code === 'KeyR') reset()
+      const panel = {KeyH:'history',KeyF:'meter',KeyP:'pad'}[code]
+      if (panel) $('toggle-'+panel).click()
     },
     onBlur() {
-      if (!session.demo && session.last && session.frame < session.last.end) setPause(true)
+      if (!session.demo && session.locked) setPause(true)
       render()
     }
   })
@@ -295,7 +313,7 @@ function connect() {
       meter.clear()
     }
     setPause(true)
-    session.frame = Math.min(Math.max(session.last.end,session.last.defenderEnd),at)
+    session.frame = Math.min(session.finish,at)
     render()
   }
   $('seek').onchange = e => e.target.blur()
@@ -308,19 +326,15 @@ function connect() {
     $('sound').title = sound ? 'Mute sound' : 'Enable sound'
     $('sound').setAttribute('aria-label',$('sound').title)
   }
-  $('keys').onclick = () => {
-    const hide = document.querySelector('.padbody').classList.toggle('hidekeys')
-    $('keys').setAttribute('aria-pressed',!hide)
-  }
   $('expand').hidden = !document.fullscreenEnabled
-  $('expand').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.querySelector('main').requestFullscreen()
+  $('expand').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
   document.onfullscreenchange = () => {
     $('expand').innerHTML = icon(document.fullscreenElement ? 'shrink' : 'expand')
     $('expand').title = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'
     $('expand').setAttribute('aria-label',$('expand').title)
   }
-  $('settings').onclick = $('version').onclick = options
-  $('moves').onclick = $('openlist').onclick = () => openDialog('Move list',moveTable(data), true)
+  $('settings').onclick = options
+  $('moves').onclick = () => openDialog('Move list',moveTable(data), true)
   $('help').onclick = () => openDialog('Controls',help)
   $('close').onclick = () => dialog.close()
   dialog.onclick = e => { if (e.target === dialog) dialog.close() }
@@ -336,9 +350,6 @@ async function json(url) {
 async function loadVersion(version) {
   if (!index.versions.includes(version)) throw new Error('Unlisted data version')
   data = await json('./data/ryu/'+version+'.json')
-  $('patch').innerHTML = data.source.patch?.includes('dood.gg')
-    ? '· <a href="https://dood.gg/en/street-fighter-6/patch-notes/" target="_blank" rel="noreferrer">Patch notes</a>' : ''
-  $('version').innerHTML = 'Ryu · '+version+icon('down')
   $('error').hidden = true
   setup()
 }

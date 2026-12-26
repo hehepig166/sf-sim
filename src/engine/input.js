@@ -1,6 +1,6 @@
 // Use Classic directions relative to the attacker. Opposing keys give neutral.
-export function direction(left, down, right) {
-  return (down ? 2 : 5) + Number(right) - Number(left)
+export function direction(left, down, right, up = false) {
+  return (5+3*(Number(up)-Number(down))) + Number(right) - Number(left)
 }
 
 // Longest matches first. Walking into a quarter circle can produce an uppercut.

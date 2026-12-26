@@ -2,6 +2,7 @@
 // trainer, so sampling a paused frame needs no renderer state or wall clock.
 const mix = (a, b, t) => a + (b - a) * t
 const ease = t => t * t * (3 - 2 * t)
+const snapBack = t => 1 - (1 - t) ** 2
 
 // The targets are hip, horizontal lean, fists, ankles and shoulder rotation.
 // An optional final ankle coordinate tilts the foot in radians.
@@ -31,7 +32,60 @@ const load = target([-20,-77], 29, [65,-138], [8,-112], [54,-9], [-88,-9])
 const chamber = target([7,-123], -7, [65,-184], [16,-171], [70,-67,.64], [-44,-9])
 const thrust = target([25,-96], 42, [177,-140], [163,-121], [100,-9], [-73,-15,.43], 7)
 
+// Each attacking pose has a wind-up, first contact and optional follow-through
+// and retraction. The stage owns translation, gravity and actual reach checks.
+const commands = {
+  '6MP': [
+    target([-10,-116], 9, [32,-283], [16,-171], [58,-28,.4], [-79,-9]),
+    target([35,-101], 40, [173,-161], [65,-142], [103,-9], [-59,-19,.65]),
+    target([36,-97], 46, [201,-116], [69,-131], [103,-9], [-59,-19,.65])
+  ],
+  '6HP': [
+    target([-14,-95], 13, [73,-176], [-39,-104], [65,-9], [-82,-9]),
+    target([36,-97], 41, [100,-146], [194,-124], [103,-9], [-60,-20,.71], -15),
+    target([43,-99], 39, [200,-153], [83,-136], [110,-9], [-55,-19,.64])
+  ],
+  '6HK': [
+    target([6,-126], -8, [52,-167], [-64,-125], [-15,-67,.9], [-35,-9], -8),
+    target([50,-130], -37, [72,-196], [-66,-154], [178,-158,-.29], [7,-10,.1]),
+    target([47,-126], -32, [76,-180], [-71,-143], [175,-115,.31], [7,-10,.1]),
+    chamber
+  ],
+  '4HP': [
+    load,
+    target([13,-113], 20, [77,-144], [145,-210], [62,-9], [-70,-17,.54], -17),
+    target([15,-124], 2, [78,-148], [96,-270], [62,-9], [-62,-22,.82], -14)
+  ],
+  '4HK': [
+    chamber,
+    target([25,-132], -25, [58,-195], [11,-162], [138,-193,-.41], [-12,-9]),
+    target([25,-128], -25, [58,-195], [11,-162], [149,-104,.42], [-12,-9]),
+    chamber
+  ]
+}
+
+const aerial = {
+  '8LP': target([2,-110], 26, [123,-112], [30,-159], [57,-61,.85], [-63,-45,1]),
+  '8MP': target([6,-114], 22, [143,-168], [24,-146], [68,-51,.76], [-60,-43,.91]),
+  '8HP': target([9,-111], 32, [81,-144], [145,-103], [63,-54,.94], [-61,-69,1], -14),
+  '8LK': target([17,-116], -7, [74,-186], [23,-153], [129,-54,.43], [-45,-64,1]),
+  '8MK': target([29,-120], -31, [62,-194], [9,-160], [157,-93,.26], [-36,-58,1]),
+  '8HK': target([43,-113], -36, [78,-173], [-43,-130], [164,-57,.45], [-42,-61,1])
+}
+
+const raised = target([9,-129], -19, [56,-196], [11,-166], [63,-236,-1], [-18,-9])
+const airCross = target([21,-116], 27, [72,-152], [163,-129], [64,-62,.8], [-59,-60,1], -15)
+const twoHits = ['6MP','6HP','4HK','8MP']
+
+function reaction(ready) {
+  const y = ready.hip[1] < -90 ? -168 : -123
+  return target([8,y+64], -16, [45,y-29], [-32,y+46], ready.frontAnkle, ready.rearAnkle)
+}
+
 function keyframes(pose, ready) {
+  if (Object.hasOwn(commands, pose)) return commands[pose]
+  if (pose === '8MP') return [ready, aerial[pose], airCross]
+  if (Object.hasOwn(aerial, pose)) return [ready, aerial[pose]]
   if (Object.hasOwn(punches, pose)) {
     const windup = pose.endsWith('HP') ? load : ready
     return [windup, punches[pose]]
@@ -63,12 +117,9 @@ function keyframes(pose, ready) {
       target([4,-119], 14, [67,-192], [-43,-132], [-58,-68,.74], [-22,-12,.25], -10)
     ]
   }
-  if (pose === 'hit') {
-    const y = ready.hip[1] - 57
-    return [ready, target([8,y+64], -16, [45,y-29], [-32,y+46], ready.frontAnkle, ready.rearAnkle)]
-  }
+  if (pose === 'hit') return [ready, reaction(ready)]
   if (pose === 'block') {
-    const y = ready.hip[1] - 55
+    const y = ready.hip[1] < -90 ? -166 : -121
     return [ready, target([-19,y+60], 16, [46,y-42], [27,y-37], ready.frontAnkle, ready.rearAnkle)]
   }
   return [ready, ready]
@@ -89,18 +140,82 @@ function interpolate(a, b, t) {
   return state
 }
 
-function motion(pose, t, ready) {
+// Advance 64 local units per cycle. While one foot swings, the other travels
+// at exactly the opposite velocity to the body and stays planted in the world.
+function walk(t, direction) {
+  // Start at the wide stance, so the first step picks up directly from guard.
+  const phase = (t + .5) % 1
+  const u = (phase * 2) % 1
+  const swing = phase < .5
+  const lead = swing === (direction >= 0)
+  const lift = Math.sin(Math.PI * u)
+  const sign = direction < 0 ? -1 : 1
+  const advance = sign * 32 * (ease(u) - .5)
+  const support = sign * 32 * (.5 - u)
+  const y = 4 * lift - 2
+  return target(
+    [-5 + 3 * sign, -109 + y], 12 + 5 * sign,
+    [81 + 5 * (lead ? lift : -lift), -181 + y], [24, -158 - y],
+    [54 + (lead ? advance : support), -9 - (lead ? 18 * lift : 0)],
+    [-70 + (lead ? support : advance), -9 - (lead ? 0 : 16 * lift), lead ? 0 : .44 * lift]
+  )
+}
+
+const compressed = target([-10,-77], 29, [74,-139], [23,-120], [60,-9], [-87,-17,.5])
+const lifted = target([3,-121], 13, [82,-203], [29,-168], [45,-24,.8], [-58,-21,.79])
+const flat = target([0,-18], -66, [23,-16], [-13,-14], [130,-10,-1.1], [74,-10,-.8], 0)
+
+function airborne(direction) {
+  return target([0,-111], 11 + direction * 13, [72,-195], [17,-153],
+    [48 + direction * 8,-76,1], [-49,-51 + direction * 12,1.1])
+}
+
+function sequence(t, stops) {
+  for (let i = 1; i < stops.length; i++) {
+    const [at, current] = stops[i]
+    if (t > at) continue
+    const [prev, last] = stops[i-1]
+    return interpolate(last, current, ease((t - prev) / (at - prev)))
+  }
+  return stops.at(-1)[1]
+}
+
+function motion(pose, t, ready, direction) {
+  if (pose === 'walk') return walk(t, direction)
+  if (pose === 'takeoff') return sequence(t, [[0,ready], [.48,compressed], [1,lifted]])
+  if (pose === 'jump') return sequence(t, [[0,lifted], [.41,airborne(direction)], [1,lifted]])
+  if (pose === 'land') return sequence(t, [[0,lifted], [.25,compressed], [1,ready]])
+  if (pose === 'dash') {
+    const surge = direction < 0
+      ? target([-21,-118], -14, [46,-198], [-14,-165], [66,-29,.37], [-81,-25,.26])
+      : target([10,-90], 47, [122,-147], [54,-121], [78,-19,.21], [-96,-17,.51])
+    const brake = direction < 0
+      ? target([-29,-93], -3, [41,-177], [-12,-135], [60,-25,.76], [-101,-9])
+      : target([23,-86], 31, [117,-153], [67,-119], [94,-9], [-68,-32,.91])
+    return sequence(t, [[0,ready], [.12,compressed], [.4,surge], [.73,brake], [1,ready]])
+  }
+  if (pose === 'knockdown') {
+    const fall = target([4,-93], -53, [44,-132], [-44,-85], [95,-57,.32], [9,-36,.8])
+    const rise = target([-20,-51], -19, [57,-101], [-98,-19], [51,-9], [-74,-18,.53])
+    return sequence(t, [[0,reaction(ready)], [.14,fall], [.34,flat], [.72,flat],
+      [.82,rise], [.91,compressed], [1,ready]])
+  }
   if (t <= 0 || t >= 1 || pose === 'idle') return ready
   const [load, start, end = start, retract = ready] = keyframes(pose, ready)
+  // Accelerate into impact. The timing layer alone controls the frozen ticks.
   if (t < .4) {
-    if (load === ready) return interpolate(ready, start, ease(t / .4))
-    if (t < .15) return interpolate(ready, load, ease(t / .15))
-    return interpolate(load, start, ease((t - .15) / .25))
+    const windup = load === ready ? 0 : .125
+    if (t < windup) return interpolate(ready, load, snapBack(t / windup))
+    return interpolate(load, start, ((t - windup) / (.4 - windup)) ** 1.3)
   }
-  if (t < .6) return interpolate(start, end, ease((t - .4) / .2))
-  if (retract === ready) return interpolate(end, ready, ease((t - .6) / .4))
-  if (t < .8) return interpolate(end, retract, ease((t - .6) / .2))
-  return interpolate(retract, ready, ease((t - .8) / .2))
+  if (t < .6) {
+    if (pose === '4HK') return sequence(t, [[.4,start], [.48,raised], [.55,end]])
+    const span = twoHits.includes(pose) ? .15 : .2
+    return interpolate(start, end, ease(Math.min(1, (t - .4) / span)))
+  }
+  if (retract === ready) return interpolate(end, ready, snapBack((t - .6) / .4))
+  if (t < .76) return interpolate(end, retract, snapBack((t - .6) / .16))
+  return interpolate(retract, ready, snapBack((t - .76) / .24))
 }
 
 // Two equal bones meet at the intersection of two circles. Keep elbows
@@ -117,25 +232,30 @@ function toe([x,y,angle=0]) {
   return [x + 22 * Math.cos(angle), y + 22 * Math.sin(angle)]
 }
 
-export function samplePose({ pose = 'idle', time = 0, progress = 0, crouch = false } = {}) {
+export function samplePose({ pose = 'idle', time = 0, progress = 0, crouch = false,
+  direction = 0 } = {}) {
   const low = /^2[LMH][PK]$/.test(pose) || (crouch && ['idle','block','hit'].includes(pose))
   const bob = Math.sin(time * 5)
   const sway = 2 * Math.cos(time * 5)
-  const ready = low
+  const ready = Object.hasOwn(aerial, pose) ? airborne(Math.sign(direction)) : low
     ? target([-12+sway,-66+bob], 29, [77,-133+2*bob], [28,-110+bob], [56,-9], [-96,-22,.84])
     : target([-6+sway,-111+3*bob], 13, [82,-187+4*bob], [23,-156+2*bob], [60,-9], [-87,-9])
-  const p = motion(pose, progress, ready)
+  const p = motion(pose, progress, ready, Math.sign(direction))
   const [x,y] = p.hip
   const cx = x + p.lean, cy = y - Math.sqrt(66 ** 2 - p.lean ** 2)
-  const tilt = 11 + p.lean * .37 + (pose === 'hit' ? Math.min(0, p.lean * .7) : 0)
+  const knockedBack = pose === 'hit' || pose === 'knockdown'
+  const tilt = Math.max(-42, 11 + p.lean * .37 + (knockedBack ? Math.min(0, p.lean * .7) : 0))
   const head = [cx + tilt, cy - Math.sqrt(43 ** 2 - tilt ** 2)]
   const frontShoulder = [cx + p.turn, cy + 3], rearShoulder = [cx - p.turn, cy + 1]
   const frontToe = toe(p.frontAnkle), rearToe = toe(p.rearAnkle)
-  const rearPunch = pose.startsWith('623') || /^[25]HP$/.test(pose)
+  const rearPunch = pose === '6HP' || pose === '8MP' ? p.rearFist[0] > p.frontFist[0]
+    : pose.startsWith('623') || (pose.length === 3 && pose.endsWith('HP'))
+  // The overhead rotates its elbow over the shoulder at full extension.
+  const overhand = pose === '6MP' && progress >= .125 && progress < .6
   const contact = pose.endsWith('K') ? frontToe : rearPunch ? p.rearFist : p.frontFist
   return {
     ...p, head, collar: [cx,cy], frontShoulder, rearShoulder, frontToe, rearToe, contact,
-    frontElbow: hinge(frontShoulder, p.frontFist, 53, 1),
+    frontElbow: hinge(frontShoulder, p.frontFist, 53, overhand ? -1 : 1),
     rearElbow: hinge(rearShoulder, p.rearFist, 53, 1),
     frontKnee: hinge(p.hip, p.frontAnkle, 66, -1),
     rearKnee: hinge(p.hip, p.rearAnkle, 66, -1)

@@ -1,6 +1,6 @@
 # Classic input recognition
 
-This is a reference for grounded drills. The [command reader](../src/engine/input.js) resolves a button press to a move. The [timing model](timing.md) then checks whether that move could start and connect. A correct motion can finish too late for a cancel. Conversely, a missed diagonal can produce an ordinary punch at the right time.
+This is a reference for Classic drills. The [command reader](../src/engine/input.js) resolves a button press to a move. The [timing model](timing.md) then checks whether that move could start and connect. A correct motion can finish too late for a cancel. Conversely, a missed diagonal can produce an ordinary punch at the right time.
 
 ## Which clock matters?
 
@@ -22,7 +22,9 @@ These numbers describe different intervals. The [trainer settings](../src/drills
 - **Priority.** [Buffered input tests, §2-4](https://www.mayuge-purys.com/entry/2024/05/17/【スト6】ラッシュ暗転時の入力の仕様＜ラッシュ) report super, impact, throw, parry, special, normal or command normal, then dash, in descending order. Only compare eligible actions. [Patch history](https://dood.gg/en/street-fighter-6/patch-notes/) records context-specific exceptions.
 - **Button pairs and releases.** [Mayuge’s tests, §1-14](https://www.mayuge-purys.com/entry/2024/04/04/【スト6】バトルシステム全般の細かい仕様につい) report a one-frame stagger for parry and Overdrive pairs. For competing single buttons, the stronger button wins and kick breaks a tie. [Button Release Input](https://www.gameskinny.com/tips/street-fighter-6-how-to-enable-negative-edge-inputs-in-sf6/) can enable motion attacks on release. For press-only drills, releasing a button or receiving keyboard autorepeat should never create another attack.
 
-The current reader is press-only and supports the grounded quarter circles and uppercuts used in the drills. It distinguishes [Ryu's directional normals](https://shoryu.site/character/ryu) on forward medium punch, forward heavy punch or kick and back heavy punch or kick. These are outside the published 19 inputs, so a missed motion ending on forward heavy punch cannot score a neutral heavy punch. Supers, multi-button chord recognition, direction charge and negative edge remain research topics.
+The current reader is press-only and supports the grounded quarter circles and uppercuts used in the drills. It distinguishes [Ryu's directional normals](https://shoryu.site/character/ryu) on forward medium punch, forward heavy punch or kick and back heavy punch or kick. A missed motion ending on forward heavy punch produces a directional heavy punch. Supers, general chord priority, directional charge and negative edge remain research topics.
+
+The movement controller accepts all eight directions. A direction tap between simulation ticks can still move the player or start a jump. A second horizontal tap after neutral within ten ticks initiates a dash. During a cancelable normal, double forward requests a Drive Rush cancel. Both medium buttons together or Shift request the same cancel at neutral or forward. Exact dash and chord tolerances need measurement. The input column shows physical directions. After a side switch the reader clears motion history, mirrors commands and leaves physical history intact.
 
 ## Light attacks and charge
 

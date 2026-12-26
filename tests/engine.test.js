@@ -77,7 +77,7 @@ test('every drill on every published version succeeds when its preview is played
 })
 
 test('wrong inputs, timeout, restart and unguided timing', () => {
-  const s = new Session(moves, drills[0].route, policy)
+  const s = new Session(moves, drills[2].route, policy)
   s.press('2MP')
   assert.equal(s.result.kind, 'wrong')
   s.press('5MP')

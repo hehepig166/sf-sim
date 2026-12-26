@@ -1,23 +1,83 @@
 {
+  "jumpHeight": 2.12,
   "a8101eb02d079971ef7e194ac299b6b1bfcfe7c2": {
     "url": "https://shoryu.site/character/ryu",
     "changes": {
-      "2HP": { "recovery": 22, "total": 36, "whiffRecovery": 21 }
+      "2HP": {
+        "recovery": 22,
+        "total": 36,
+        "whiffRecovery": 21
+      },
+      "4HP": {
+        "recovery": 26,
+        "total": 36,
+        "whiffRecovery": 25
+      }
     }
   },
   "2026-10-22": {
     "baseCommit": "a8101eb02d079971ef7e194ac299b6b1bfcfe7c2",
     "url": "https://shoryu.site/character/ryu",
     "changes": {
-      "5HK": { "blockRecovery": 22 }
+      "5HK": {
+        "blockRecovery": 22
+      }
     }
   },
   "2026-12-17": {
     "baseCommit": "a8101eb02d079971ef7e194ac299b6b1bfcfe7c2",
     "url": "https://dood.gg/en/street-fighter-6/patch-notes/",
     "changes": {
-      "5HP": { "block": -3, "blockRecovery": 19 },
-      "5HK": { "block": 3 }
+      "5HP": {
+        "block": -3,
+        "blockRecovery": 19
+      },
+      "5HK": {
+        "block": 3
+      }
+    },
+    "targets": {
+      "5HP~HK": {
+        "block": 3
+      }
+    }
+  },
+  "targets": {
+    "5HP~HK": {
+      "name": "High Double Strike",
+      "confirm": 22,
+      "startup": 9,
+      "active": 4,
+      "recovery": 20,
+      "hitstop": 13,
+      "block": -8,
+      "knockdown": 39,
+      "damage": 1000,
+      "range": 1.7
+    },
+    "5MP~LK": {
+      "name": "Fuwa Triple Strike · kick",
+      "confirm": 18,
+      "startup": 5,
+      "active": 3,
+      "recovery": 16,
+      "hitstop": 10,
+      "hit": 1,
+      "block": -4,
+      "damage": 300,
+      "range": 1.3
+    },
+    "5MP~LK~HK": {
+      "name": "Fuwa Triple Strike · finish",
+      "confirm": 14,
+      "startup": 17,
+      "active": 4,
+      "recovery": 20,
+      "hitstop": 13,
+      "block": -8,
+      "knockdown": 36,
+      "damage": 900,
+      "range": 1.8
     }
   }
 }

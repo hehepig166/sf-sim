@@ -1,7 +1,6 @@
-// Reproduce a built-in drill as JSON lines, one row per simulation tick.
-// Compare the event rows with input history and the two in-game frame meters.
+// Emit the same spatial decisions, contacts and timing as a live drill.
 import { readFileSync } from 'node:fs'
-import { inspect } from '../src/engine/contact.js'
+import { inspect, lastImpact } from '../src/engine/contact.js'
 import { Session } from '../src/engine/session.js'
 import { drills, policy } from '../src/drills.js'
 
@@ -12,14 +11,17 @@ if (!drills[number-1] || !index.versions.includes(version)) {
   throw new Error('Use node scripts/trace.js <drill 1–'+drills.length+'> <published date>')
 }
 const data = read('ryu/'+version)
-const s = new Session(data.moves,drills[number-1].route,policy)
+const s = new Session(data.moves,drills[number-1].route,policy,'hit',data.movement)
 const last = s.example.at(-1)
 for (let frame=0; frame<=Math.max(last.end,last.defenderEnd); frame++) {
   if (frame) s.tick()
   const press = s.example.find(a => a.press === frame)?.id
   if (press) s.press(press)
   const row = inspect(s.actions,frame)
-  const contact = s.actions.find(a => a.contact === frame)?.id
-  console.log(JSON.stringify({ version, drill:Number(number), ...row, press, contact }))
+  const impact = lastImpact(s.actions,frame)
+  const contact = impact?.event.frame === frame ? impact.action.id : undefined
+  const transition = s.last.start === frame ? s.last.transition : undefined
+  const {x,y,foe,facing} = s.position
+  console.log(JSON.stringify({ version, drill:Number(number), ...row, press, contact, transition, x,y,foe,facing }))
 }
 if (s.result?.kind !== 'success') throw new Error('Drill failed')
