@@ -1,9 +1,9 @@
 import { direction } from '../engine/input.js'
-import { attackIcon, directionIcon } from './notation.js'
+import { language, t } from './i18n.js'
+import { attackIcon, attackName, directionIcon, directionName } from './notation.js'
 
 const keys = { KeyW:8, ArrowUp:8, ShiftLeft:'DR', ShiftRight:'DR', KeyA:4, ArrowLeft:4, KeyS:2, ArrowDown:2, KeyD:6, ArrowRight:6,
   KeyU:'LP',KeyI:'MP',KeyO:'HP',KeyJ:'LK',KeyK:'MK',KeyL:'HK' }
-const angles = { 7:'Up-left',8:'Up',9:'Up-right', 1:'Down-back',2:'Down',3:'Down-forward',4:'Back',6:'Forward' }
 const attack = id => typeof id === 'string'
 const shortcut = id => Object.keys(keys).find(code => keys[code] === id)?.slice(-1) ?? ''
 
@@ -52,11 +52,6 @@ export function bindInputs({ onDirection, onAttack, onState, onCommand, onBlur }
   rush.onclick = e => { if (!e.detail) { press('assist','DR'); release('assist') } }
   for (const id of [7,8,9,4,6,1,2,3,'LP','MP','HP','LK','MK','HK']) {
     const button = document.createElement('button')
-    const label = angles[id] || id
-    const key = shortcut(id)
-    button.setAttribute('aria-label', label)
-    button.title = label + (key ? ' ('+key+')' : '')
-    button.innerHTML = '<small>'+key+'</small>'+(attack(id) ? attackIcon(id) : directionIcon(id))
     buttons.set(id,button)
     const parent = attack(id) ? document.getElementById('attacks') : directions
     parent.append(button)
@@ -72,6 +67,21 @@ export function bindInputs({ onDirection, onAttack, onState, onCommand, onBlur }
       release('assist')
     })
   }
+
+  function refreshLabels() {
+    for (const [id,button] of buttons) {
+      if (id === 'DR') continue
+      const direction = directionName[id]
+      const label = language === 'en'
+        ? attack(id) ? id : direction[0].toUpperCase()+direction.slice(1)
+        : attack(id) ? attackName(id) : t(direction)
+      const key = shortcut(id)
+      button.setAttribute('aria-label', label)
+      button.title = label + (key ? ' ('+key+')' : '')
+      button.innerHTML = '<small>'+key+'</small>'+(attack(id) ? attackIcon(id) : directionIcon(id))
+    }
+  }
+  refreshLabels()
 
   // Maintain pointer capture through the gaps between direction keys.
   pad.addEventListener('pointermove', e => {
@@ -112,5 +122,5 @@ export function bindInputs({ onDirection, onAttack, onState, onCommand, onBlur }
     if (down(8) && !resetHeld) onCommand('KeyR')
     resetHeld = down(8)
   }
-  return { clear, poll }
+  return { clear, poll, refreshLabels }
 }

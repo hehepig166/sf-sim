@@ -31,7 +31,7 @@ export class Session {
     this.demo = false
     this.replay = false
     this.result = null
-    this.notice = ''
+    this.notice = null
   }
 
   get last() { return this.actions.at(-1) }
@@ -82,7 +82,7 @@ export class Session {
   rush() {
     const prev = this.last, w = this.specialWindow
     if (!w || this.frame < w.open || this.frame > w.close || this.drive < 3) {
-      this.notice = this.drive < 3 ? 'Drive empty · Reset to refill' : 'No Drive cancel here'
+      this.notice = {kind:this.drive < 3 ? 'driveEmpty' : 'noCancel'}
       return
     }
     // The rush waits for the full active period of 2MK. Hold both clocks
@@ -93,7 +93,7 @@ export class Session {
     prev.defenderEnd = event.until
     prev.rush = {start,moveAt:start+9,ready:start+18,end:start+33}
     this.drive -= 3
-    this.notice = ''
+    this.notice = null
   }
 
   tick() {
@@ -109,10 +109,10 @@ export class Session {
     }
     if (!this.last) return
     if (this.frame === this.last.contact && this.last.outcome === 'whiff') {
-      this.notice = 'Whiff · Out of range'
+      this.notice = {kind:'whiff'}
       if (this.route.length) this.result = {kind:'whiff'}
     }
-    if (this.frame === this.finish+15) this.notice = ''
+    if (this.frame === this.finish+15) this.notice = null
     if (!this.route.length || this.result) return
     if (!this.expected && this.frame >= this.last.events.at(-1).frame) {
       this.result = {kind:'success'}
@@ -124,12 +124,12 @@ export class Session {
   press(input) {
     if (this.demo) this.reset()
     if (input === 'DR') return this.rush()
-    this.notice = ''
+    this.notice = null
     const body = this.body
     if (body?.locked && !body.airborne && !(body.pose === 'land' && this.last?.move.airborne)) return
     const id = body?.airborne ? '8'+input.slice(-2) : input
     if (!this.moves[id]) {
-      this.notice = id+' is outside this move set'
+      this.notice = {kind:'unsupported',id}
       return
     }
     if (this.last && this.frame >= this.finish) this.clearRun()
@@ -175,13 +175,13 @@ export class Session {
           start = Math.max(frame,prev.end)
           transition = 'link'
         } else {
-          this.notice = 'Recovering · '+(prev.end-frame)+'f left at press'
+          this.notice = {kind:'recovering',frames:prev.end-frame}
           return false
         }
       }
       outcome = prev.guard ? prev.outcome : 'hit'
     } else if (!supports(outcome,id)) {
-      this.notice = 'Choose normal hit for '+id
+      this.notice = {kind:'normalOnly',id}
       return false
     }
     const options = {move,enhanced}
@@ -207,12 +207,12 @@ export class Session {
       const prior = prev.events.findLast(e => e.frame < start)
       const gap = start+(options.contacts?.[0].tick ?? move.startup)-1+(options.flight ?? 0)-(prior?.until ?? 0)
       if (prev.knockdown && gap < 0) {
-        this.notice = 'Dummy down'
+        this.notice = {kind:'down'}
         return false
       }
       if (gap >= 0) {
         if (!prev.guard) outcome = 'block'
-        this.notice = 'Guarded · '+(gap+1)+'f gap'
+        this.notice = {kind:'guarded',frames:gap+1}
       }
     }
     const action = strike(moves,id,start,frame,outcome,options)

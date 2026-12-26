@@ -1,5 +1,6 @@
 import { lastImpact } from '../engine/contact.js'
 import { phase, defenderPhase } from '../engine/timing.js'
+import { t } from './i18n.js'
 import { directionIcon, attackIcon } from './notation.js'
 
 export function makeMeter() {
@@ -17,8 +18,11 @@ export function makeMeter() {
     if (inputs[0]?.key === key || (!inputs.length && key === '5')) return
     inputs.unshift({key,dir,buttons,tick})
     inputs.splice(24)
+    renderHistory()
+  }
+  function renderHistory() {
     history.innerHTML = inputs.map(({dir,buttons,tick},i) => {
-      const arrow = dir === 5 ? '<i class="neutral" aria-label="Neutral"></i>' : directionIcon(dir)
+      const arrow = dir === 5 ? '<i class="neutral" aria-label="'+t('Neutral')+'"></i>' : directionIcon(dir)
       const duration = i ? Math.min(999, Math.max(1,inputs[i-1].tick-tick)) : 1
       return '<div><small>'+duration+'</small>'+arrow+buttons.map(attackIcon).join('')+'</div>'
     }).join('')
@@ -45,7 +49,7 @@ export function makeMeter() {
       seek.max = start + size
       seek.disabled = !last
       seek.style.cursor = last ? 'ew-resize' : 'default'
-      seek.title = last ? 'Pause and inspect the timeline' : 'Perform a move to view its frames'
+      seek.title = t(last ? 'Pause and inspect the timeline' : 'Perform a move to view its frames')
       const attacker = [], defender = []
       for (let t = start; t < start + size; t++) {
         const a = actions.findLast(a => a.start <= t)
@@ -66,13 +70,13 @@ export function makeMeter() {
     seek.value = f
     const a = actions.findLast(a => a.start <= f)
     const hit = lastImpact(actions,f)
-    const state = (name, end) => name === 'idle' ? 'ready' : name+' · '+Math.max(0,end-f)+'f to act'
+    const state = (name, end) => name === 'idle' ? t('ready') : t(name)+' · '+t('{}f to act',Math.max(0,end-f))
     const p1 = state(phase(a,f),a?.rush?.ready ?? a?.end)
     const cpu = state(defenderPhase(hit?.action,f),hit?.event.until)
     const advantage = !a || a.advantage == null || a.rush || f < a.contact ? '' :
-      '   /   '+(a.knockdown ? 'KD ' : '')+(a.advantage>0 ? '+' : '')+a.advantage+'f'
-    byId('readings').textContent = !session.last && last ? 'Demo preview'
+      '   /   '+(a.knockdown ? t('KD')+' ' : '')+(a.advantage>0 ? '+' : '')+t('{}f',a.advantage)
+    byId('readings').textContent = !session.last && last ? t('Demo preview')
       : 'P1 '+p1+'   /   CPU '+cpu+advantage
   }
-  return { push, clear, update }
+  return { push, clear, update, refreshLabels() { lastKey = null; renderHistory() } }
 }

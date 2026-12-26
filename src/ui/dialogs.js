@@ -1,54 +1,84 @@
 import { notation, attackIcon } from './notation.js'
 import { icon } from './icons.js'
+import { language, t } from './i18n.js'
 
-export const signed = value => value == null ? 'KD' : value > 0 ? '+' + value : String(value)
+export const signed = value => value == null ? t('KD') : value > 0 ? '+' + value : String(value)
 
 export function moveTable(data) {
+  const cn = language === 'zh-CN'
   const rows = Object.entries(data.moves).map(([id,m]) => {
     const advantage = key => m.airborne ? m[key+'Range'].map(signed).join('…') : signed(m[key])
     const active = m.hits?.map(hit => hit.active).join(' + ') ?? m.active ?? '—'
     const stop = m.hits?.map(hit => hit.hitstop).join(' + ') ?? m.hitstop
-    const values = [notation(id),m.name,m.startup,active,m.airborne ? m.landingRecovery+' land' : m.recovery,
+    const land = cn ? '落地 '+m.landingRecovery : m.landingRecovery+' land'
+    const values = [notation(id),t(m.name),m.startup,active,m.airborne ? land : m.recovery,
       advantage('hit'),advantage('block'),stop,
       m.specialCancel ? m.confirm : '—',m.damage]
     return '<tr>'+values.map(v => '<td>'+v+'</td>').join('')+'</tr>'
   })
-  return `<p>Ryu · ${data.version} · Classic inputs, facing right. All frame counts assume close range and first contact.</p>
+  const columns = cn ? ['指令','招式','启动','持续','收招','命中','被防','顿帧','确认','伤害']
+    : ['Input','Move','Start','Active','Recover','Hit','Block','Stop','Confirm','Damage']
+  const patch = data.source.patch?.includes('dood.gg')
+  return `<p>${t('Ryu')} · ${data.version} · ${cn ? '经典操作，面向右侧。帧数以近距离、首个有效帧命中为准。' : 'Classic inputs, facing right. All frame counts assume close range and first contact.'}</p>
     <div class="scroll"><table>
-    <thead><tr><th>Input</th><th>Move</th><th>Start</th><th>Active</th><th>Recover</th><th>Hit</th><th>Block</th><th>Stop</th><th>Confirm</th><th>Damage</th></tr></thead>
+    <thead><tr>${columns.map(label => '<th>'+label+'</th>').join('')}</tr></thead>
     <tbody>${rows.join('')}</tbody></table></div>
-    <p>Jump advantage depends on contact height. Separate active and stop values show each strike.</p>
-    <h3>Target combos</h3>
-    <div class="targets">${notation('5HP')} › ${notation('5HK')} High Double Strike</div>
-    <div class="targets">${notation('5MP')} › ${notation('5LK')} › ${notation('5HK')} Fuwa Triple Strike</div>
-    <p>Blue is light, yellow is medium and red is heavy. KD means knockdown. Damage is the base value. Projectiles have no fixed active duration here.</p>
-    <p>Confirm includes hitstop. Use Free practice to compare recovery on hit, block and whiff. Uppercut recovery includes 12 landing frames. Heavy uppercut uses <a href="https://dood.gg/en/street-fighter-6/ryu/Shoryuken/" target="_blank" rel="noreferrer">−36 on block</a>.</p>
-    <p>Data from <a href="https://github.com/D4RKONION/FAT" target="_blank" rel="noreferrer">FAT</a> with <a href="https://shoryu.site/character/ryu" target="_blank" rel="noreferrer">first-contact corrections</a>${data.source.patch?.includes('dood.gg') ? ' and <a href="https://dood.gg/en/street-fighter-6/patch-notes/" target="_blank" rel="noreferrer">December updates</a>' : ''}.</p>`
+    <p>${cn ? '跳跃攻击的有利帧数取决于命中高度。多段攻击会分段列出持续帧和顿帧。' : 'Jump advantage depends on contact height. Separate active and stop values show each strike.'}</p>
+    <h3>${cn ? '派生连击' : 'Target combos'}</h3>
+    <div class="targets">${notation('5HP')} › ${notation('5HK')} ${t('High Double Strike')}</div>
+    <div class="targets">${notation('5MP')} › ${notation('5LK')} › ${notation('5HK')} ${t('Fuwa Triple Strike')}</div>
+    <p>${cn ? '蓝色为轻，黄色为中，红色为重。伤害为基础值。飞行道具没有固定的持续帧数。' : 'Blue is light, yellow is medium and red is heavy. KD means knockdown. Damage is the base value. Projectiles have no fixed active duration here.'}</p>
+    <p>${cn ? '确认时间包含顿帧。可在自由练习中比较命中、被防和挥空的收招时间。升龙拳收招包含 12 帧落地硬直。重升龙拳采用' : 'Confirm includes hitstop. Use Free practice to compare recovery on hit, block and whiff. Uppercut recovery includes 12 landing frames. Heavy uppercut uses '}<a href="https://dood.gg/en/street-fighter-6/ryu/Shoryuken/" target="_blank" rel="noreferrer">${cn ? '被防 −36 帧' : '−36 on block'}</a>${cn ? '。' : '.'}</p>
+    <p>${cn ? '数据来自 ' : 'Data from '}<a href="https://github.com/D4RKONION/FAT" target="_blank" rel="noreferrer">FAT</a>${cn ? '，已结合' : ' with '}<a href="https://shoryu.site/character/ryu" target="_blank" rel="noreferrer">${cn ? '首帧命中修正' : 'first-contact corrections'}</a>${patch ? `${cn ? '和' : ' and '}<a href="https://dood.gg/en/street-fighter-6/patch-notes/" target="_blank" rel="noreferrer">${cn ? '十二月更新' : 'December updates'}</a>` : ''}${cn ? '。' : '.'}</p>`
 }
 
-export const help = `
-  <h3>Read the commands</h3>
-  <div class="legend-buttons">${['L','M','H'].map((weight,n) =>
-    '<div>'+attackIcon(weight+'P')+attackIcon(weight+'K')+['Light','Medium','Heavy'][n]+'</div>').join('')}</div>
-  <p>Fists are punches and feet are kicks. Read arrows from left to right. Press the attack with the last direction at the plus sign.</p>
-  <h3>Movement and attacks</h3>
-  <p>Move with <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrows. Up jumps, down crouches. Double-tap left or right to dash. Hold two directions for a diagonal. Motions reverse after crossing sides.</p>
-  <ul><li><kbd>U</kbd> <kbd>I</kbd> <kbd>O</kbd> · light, medium and heavy punches</li>
-  <li><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> · light, medium and heavy kicks</li></ul>
-  <p>For a Drive Rush cancel, press <kbd>Shift</kbd> or both medium buttons at neutral or forward. Double-tapping forward also works. Each cancel costs three bars. Reset refills them.</p>
-  <p>Slide on the direction pad and tap attacks with another finger. On a standard gamepad, use the D-pad or left stick, X/Y/RB for punches, A/B/RT for kicks, LB for Drive cancel and Back to reset.</p>
-  <h3>Practice</h3>
-  <p><kbd>H</kbd> inputs &nbsp; <kbd>F</kbd> frame meter &nbsp; <kbd>P</kbd> input pad &nbsp; <kbd>B</kbd> boxes</p>
-  <p><kbd>Space</kbd> pause &nbsp; <kbd>.</kbd> step one frame &nbsp; <kbd>R</kbd> reset</p>
-  <p>The left column counts held frames, newest first. A circle means neutral. A link waits for recovery. A cancel interrupts it. Turn on Frames for timing windows, then drag the meter to inspect a demo or attempt.</p>
-  <p>Spacing, projectile travel, air contact, input buffers and cancel boundaries are estimates.</p>`
+export function help() {
+  const legend = `<div class="legend-buttons">${['L','M','H'].map((weight,n) =>
+    '<div>'+attackIcon(weight+'P')+attackIcon(weight+'K')+t(['Light','Medium','Heavy'][n])+'</div>').join('')}</div>`
+  if (language === 'zh-CN') return `
+    <h3>指令读法</h3>
+    ${legend}
+    <p>拳头代表拳，脚掌代表脚。按从左到右的顺序输入方向。加号两侧的方向和攻击键要同时按下。</p>
+    <h3>移动与攻击</h3>
+    <p>使用 <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> 或方向键移动。上跳，下蹲，连续按两次左或右冲刺。同时按住两个方向可输入斜向。换边后，招式的左右方向随之反转。</p>
+    <ul><li><kbd>U</kbd> <kbd>I</kbd> <kbd>O</kbd> · 轻拳、中拳、重拳</li>
+    <li><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> · 轻脚、中脚、重脚</li></ul>
+    <p>斗气冲刺取消（绿冲取消）可在回中或按住前方向时按 <kbd>Shift</kbd> 或同时按中拳和中脚，也可连按两次前。每次消耗 3 格斗气，重置可补满。</p>
+    <p>触屏操作时，一指在方向区滑动，另一指点按攻击键。标准手柄用方向键或左摇杆移动，X/Y/RB 出拳，A/B/RT 出脚，LB 绿冲取消，Back 重置。</p>
+    <h3>练习</h3>
+    <p><kbd>H</kbd> 输入记录 &nbsp; <kbd>F</kbd> 帧数表 &nbsp; <kbd>P</kbd> 虚拟按键 &nbsp; <kbd>B</kbd> 判定框</p>
+    <p><kbd>Space</kbd> 暂停 &nbsp; <kbd>.</kbd> 前进一帧 &nbsp; <kbd>R</kbd> 重置</p>
+    <p>左侧数字表示按住的帧数，最新输入在上方。空心圆表示回中。目押要等上一招收招，取消则可提前中断。打开帧数表可查看输入时机，拖动时间轴可逐帧查看演示或回放。</p>
+    <p>距离、飞行道具的移动、空中命中、输入缓冲和取消时机均为估算值。</p>`
+  return `
+    <h3>Read the commands</h3>
+    ${legend}
+    <p>Fists are punches and feet are kicks. Read arrows from left to right. Press the attack with the last direction at the plus sign.</p>
+    <h3>Movement and attacks</h3>
+    <p>Move with <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrows. Up jumps, down crouches. Double-tap left or right to dash. Hold two directions for a diagonal. Motions reverse after crossing sides.</p>
+    <ul><li><kbd>U</kbd> <kbd>I</kbd> <kbd>O</kbd> · light, medium and heavy punches</li>
+    <li><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> · light, medium and heavy kicks</li></ul>
+    <p>For a Drive Rush cancel, press <kbd>Shift</kbd> or both medium buttons at neutral or forward. Double-tapping forward also works. Each cancel costs three bars. Reset refills them.</p>
+    <p>Slide on the direction pad and tap attacks with another finger. On a standard gamepad, use the D-pad or left stick, X/Y/RB for punches, A/B/RT for kicks, LB for Drive cancel and Back to reset.</p>
+    <h3>Practice</h3>
+    <p><kbd>H</kbd> inputs &nbsp; <kbd>F</kbd> frame meter &nbsp; <kbd>P</kbd> input pad &nbsp; <kbd>B</kbd> boxes</p>
+    <p><kbd>Space</kbd> pause &nbsp; <kbd>.</kbd> step one frame &nbsp; <kbd>R</kbd> reset</p>
+    <p>The left column counts held frames, newest first. A circle means neutral. A link waits for recovery. A cancel interrupts it. Turn on Frames for timing windows, then drag the meter to inspect a demo or attempt.</p>
+    <p>Spacing, projectile travel, air contact, input buffers and cancel boundaries are estimates.</p>`
+}
 
 export function settings(index, data) {
-  return `<label>Frame data
+  const cn = language === 'zh-CN'
+  return `<label>${cn ? '语言 / Language' : 'Language / 语言'}
+    <select id="language">
+      <option lang="en" value="en"${cn ? '' : ' selected'}>English</option>
+      <option lang="zh-CN" value="zh-CN"${cn ? ' selected' : ''}>简体中文</option>
+    </select></label>
+    <label>${t('Frame data')}
     <select id="snapshots">${index.versions.map(v =>
       '<option '+(data.version === v ? 'selected' : '')+'>'+v+'</option>').join('')}</select></label>
-    <label>Show practice boxes (B)<input type="checkbox" id="boxes"></label>
-    <p>Red shows melee attacks, blue shows vulnerable areas and gray shows body spacing. Orange marks contact. These are estimates for the stick figures.</p>
-    <p>Changing the snapshot restarts this drill. The December update changes standing heavy punch and kick on block.</p>
-    <p>Timing runs at 60 frames per second at full speed. Use ${icon('step')} in the stage toolbar to step through a paused attempt.</p>`
+    <label>${t('Show practice boxes (B)')}<input type="checkbox" id="boxes"></label>
+    <p>${cn ? '红色表示攻击判定框，蓝色表示受击框，灰色表示碰撞框，橙色表示发生接触。判定框为火柴人模型的估算值。' : 'Red shows melee attacks, blue shows vulnerable areas and gray shows body spacing. Orange marks contact. These are estimates for the stick figures.'}</p>
+    <p>${cn ? '切换帧数数据版本会重置当前练习。十二月版本调整了站立重拳和站立重脚被防时的帧数。' : 'Changing the snapshot restarts this drill. The December update changes standing heavy punch and kick on block.'}</p>
+    <p>${cn ? `正常速度为每秒 60 帧。暂停后，点按下方工具栏的 ${icon('step')} 可前进一帧。` : `Timing runs at 60 frames per second at full speed. Use ${icon('step')} in the stage toolbar to step through a paused attempt.`}</p>`
 }

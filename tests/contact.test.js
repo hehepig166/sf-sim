@@ -103,7 +103,7 @@ test('light chains, late links and starters have separate boundaries', () => {
   const blocked = new Session(moves,[],policy,'block')
   blocked.press('5LP')
   at(blocked,8,'5LP')
-  assert.equal(blocked.notice,'Guarded · 1f gap')
+  assert.deepEqual(blocked.notice,{kind:'guarded',frames:1})
 })
 
 test('one more attack cannot erase a pending drill hit or recovery', () => {

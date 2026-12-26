@@ -19,6 +19,8 @@ node scripts/trace.js 1 2026-12-17
 
 ## Practice
 
+Open **Training settings** (⚙) and select **Language / 语言 → 简体中文** to switch to Simplified Chinese. English is the default. Changing the language keeps your current practice session and saves your preference in this browser.
+
 Free practice opens on the stage. Use **WASD** or the arrows to walk, crouch and jump. Double-tap left or right to dash. **U I O** are the three punches and **J K L** are the kicks, light to heavy. **R** resets position and Drive. Press **H** for input history, **F** for the frame meter and **P** for the touch pad. The app remembers those three display choices locally.
 
 For the first combo, select **Combo drills → Low kick cancel**. At the starting distance, hold **S** and tap **K**. As the kick connects, add **D**, release **S** and tap **O**. A successful early cancel skips 21 ticks of the original attack and scores 1,060 damage in the model. Press **Demo** to see the timing. Pause with **Space**, step with **.**, or drag the frame meter.

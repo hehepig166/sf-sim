@@ -11,6 +11,12 @@ import { nextWindow, cancelWindow } from './engine/timing.js'
 import { makeMeter } from './ui/meter.js'
 import { bindInputs } from './ui/controls.js'
 import { moveTable, settings, help } from './ui/dialogs.js'
+import { t, language, setLanguage, noticeText, pageTranslator } from './ui/i18n.js'
+
+const languageKey = 'sf-sim.language'
+try { setLanguage(localStorage.getItem(languageKey)) } catch {}
+const translatePage = pageTranslator(document)
+translatePage()
 
 const $ = id => document.getElementById(id)
 const pad = n => String(n).padStart(2,'0')
@@ -43,7 +49,7 @@ function hitSound(heavy) {
 function setPause(value) {
   paused = value
   clock.last = performance.now()
-  const label = value ? 'Resume' : 'Pause'
+  const label = t(value ? 'Resume' : 'Pause')
   $('pause').innerHTML = icon(value ? 'play' : 'pause')
   $('pause').title = label + ' (Space)'
   $('pause').setAttribute('aria-label', label)
@@ -67,13 +73,18 @@ function setup() {
   $('guided').setAttribute('aria-pressed', !free)
   $('free').setAttribute('aria-pressed', free)
   $('practice').hidden = !free
+  showDrill()
+  reset()
+}
+
+function showDrill() {
+  const drill = drills[choice]
   write('number',pad(choice+1)+' / '+pad(drills.length))
-  $('title').textContent = drill.title
+  $('title').textContent = t(drill.title)
   $('steps').innerHTML = drill.route.map((id,n) => {
     const m = data.moves[id]
-    return '<li title="'+m.name+'">'+notation(id)+'<small>'+(n ? '' : m.startup+'f startup')+'</small></li>'
+    return '<li title="'+t(m.name)+'">'+notation(id)+'<small>'+(n ? '' : t('{}f startup',m.startup))+'</small></li>'
   }).join('')
-  reset()
 }
 
 function demo() {
@@ -105,23 +116,23 @@ function demoInputs() {
 const labels = {cancel:'Special cancel',link:'Link',target:'Target combo',chain:'Light chain',rush:'Drive Rush'}
 function feedback() {
   const { result, demo } = session
-  const name = id => data.moves[id]?.name ?? 'unsupported move'
+  const name = id => t(data.moves[id]?.name ?? 'unsupported move')
   const hit = lastImpact(session.actions,session.frame)
   if (hit?.event.crossUp && session.frame<hit.event.until) {
-    return hit.action.guard ? 'Cross-up blocked' : 'Cross-up'
+    return t(hit.action.guard ? 'Cross-up blocked' : 'Cross-up')
   }
   if (demo) return ''
   if (result) {
     switch (result.kind) {
-      case 'early': return result.by + 'f early'
-      case 'late': return result.by + 'f late'
-      case 'miss': return 'Missed window'
-      case 'wrong': return 'Off route · Expected ' + name(result.expected)
-      case 'success': return 'Combo complete'
-      case 'gap': return 'Guarded gap'
+      case 'early': return t('{}f early',result.by)
+      case 'late': return t('{}f late',result.by)
+      case 'miss': return t('Missed window')
+      case 'wrong': return t('Off route · Expected {}',name(result.expected))
+      case 'success': return t('Combo complete')
+      case 'gap': return t('Guarded gap')
     }
   }
-  return session.notice
+  return noticeText(session.notice)
 }
 
 function write(id,text) {
@@ -138,23 +149,23 @@ function render() {
   if (demo && !session.replay) demoInputs()
   const status = paused ? 'Paused' : demo ? (session.replay ? 'Replay' : 'Demo')
     : attacker !== 'idle' ? attacker : position.crouch ? 'Crouch' : position.pose === 'idle' ? 'Ready' : position.pose
-  write('status',status)
+  write('status',t(status))
   $('status').classList.toggle('playing',status !== 'Ready')
-  write('lastmove',live && frame < session.finish ? live.move.name : '')
+  write('lastmove',live && frame < session.finish ? t(live.move.name) : '')
   write('feedback',feedback())
   $('feedback').classList.toggle('good',result?.kind === 'success')
   const a = actions.findLast(a => a.press <= frame)
   const c = a && cancelWindow(a,{special:true},policy,frame)
   const open = c && frame >= c.open && frame <= c.close
   const cut = a?.transition && actions[actions.indexOf(a)-1].end - a.start
-  const cancel = open ? 'Cancel open · '+(c.close-frame+1)+'f'
-    : a?.rush && frame < a.rush.end ? 'Drive cancel · −3 bars'
-    : a?.transition && frame < a.start+32 ? labels[a.transition]+(cut > 0 ? ' · '+cut+'f skipped' : '') : ''
+  const cancel = open ? t('Cancel open · {}f',c.close-frame+1)
+    : a?.rush && frame < a.rush.end ? t('Drive cancel · −3 bars')
+    : a?.transition && frame < a.start+32 ? t(labels[a.transition])+(cut > 0 ? ' · '+t('{}f skipped',cut) : '') : ''
   write('cancel',cancel)
   $('cancel').classList.toggle('open',!!open)
   if (lastStats !== hits+'/'+damage) {
     lastStats = hits+'/'+damage
-    $('hits').innerHTML = hits ? '<b>'+hits+(hits===1?' HIT':' HITS')+'</b>'+damage+' DMG' : ''
+    $('hits').innerHTML = hits ? '<b>'+hits+' '+t(hits===1?'HIT':'HITS')+'</b>'+damage+' '+t('DMG') : ''
     $('life').style.width = Math.max(0,100-damage/100)+'%'
   }
   for (const [i,bar] of [...$('drive').children].entries()) bar.classList.toggle('spent',i>=session.drive)
@@ -168,10 +179,10 @@ function render() {
       if (!n) continue
       const prev = n<=pressed ? actions[n-1] : session.example[n-1]
       const w = nextWindow(prev,data.moves,session.route[n],policy)
-      const label = w ? ({link:'Link',cancel:'Cancel',chain:'Chain',target:'Target'})[w.kind]+' F'+w.open+'–'+w.close : '—'
+      const label = w ? t(({link:'Link',cancel:'Cancel',chain:'Chain',target:'Target'})[w.kind])+' F'+w.open+'–'+w.close : '—'
       if (li.lastElementChild.textContent !== label) li.lastElementChild.textContent = label
     }
-    const label = demo ? 'Stop' : 'Demo'
+    const label = t(demo ? 'Stop' : 'Demo')
     if ($('demo').textContent !== label) $('demo').innerHTML = icon(demo ? 'stop' : 'play')+label
   }
   meter.update(session,demo && !session.replay ? frame : tick)
@@ -219,24 +230,49 @@ function step() {
 function openDialog(title, content, wide = false) {
   controls.clear()
   dialog.classList.toggle('wide',wide)
-  $('dialogtitle').textContent = title
+  $('dialogtitle').textContent = t(title)
   $('content').innerHTML = content
-  dialog.showModal()
+  if (!dialog.open) dialog.showModal()
   dialog.scrollTop = 0
+}
+
+function labelTool(id,label) {
+  $(id).title = t(label)
+  $(id).setAttribute('aria-label',$(id).title)
+}
+
+// Refresh the presentation without starting a new session or clearing history.
+function changeLanguage(value) {
+  setLanguage(value)
+  try { localStorage.setItem(languageKey,language) } catch {}
+  translatePage()
+  labelTool('sound',sound ? 'Mute sound' : 'Enable sound')
+  labelTool('expand',document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen')
+  setPause(paused)
+  controls.refreshLabels()
+  meter.refreshLabels()
+  showDrill()
+  lastStats = null
+  render()
+  options()
+  $('language').focus()
 }
 
 function options() {
   openDialog('Training settings',settings(index,data))
+  $('language').onchange = e => changeLanguage(e.target.value)
   $('boxes').checked = boxes
   $('boxes').onchange = e => { boxes = e.target.checked }
   $('snapshots').onchange = async e => {
     const select = e.target
     select.disabled = true
+    $('language').disabled = true
     try {
       await loadVersion(select.value)
       dialog.close()
     } catch (error) {
       select.disabled = false
+      $('language').disabled = false
       select.value = data.version
       showError(error)
     }
@@ -280,7 +316,7 @@ function connect() {
     onAttack(button,stamp) {
       sync(stamp)
       if (button === 'DR' && ![5,6].includes(relative(dir,session.body.facing))) {
-        session.notice = 'Drive cancel · Release down or back'
+        session.notice = {kind:'release'}
       } else session.press(button === 'DR' ? button : reader.press(button,tick))
       render()
     },
@@ -330,19 +366,17 @@ function connect() {
     sound = !sound
     if (sound) hitSound(false)
     $('sound').innerHTML = icon(sound ? 'sound' : 'mute')
-    $('sound').title = sound ? 'Mute sound' : 'Enable sound'
-    $('sound').setAttribute('aria-label',$('sound').title)
+    labelTool('sound',sound ? 'Mute sound' : 'Enable sound')
   }
   $('expand').hidden = !document.fullscreenEnabled
   $('expand').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
   document.onfullscreenchange = () => {
     $('expand').innerHTML = icon(document.fullscreenElement ? 'shrink' : 'expand')
-    $('expand').title = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'
-    $('expand').setAttribute('aria-label',$('expand').title)
+    labelTool('expand',document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen')
   }
   $('settings').onclick = options
   $('moves').onclick = () => openDialog('Move list',moveTable(data), true)
-  $('help').onclick = () => openDialog('Controls',help)
+  $('help').onclick = () => openDialog('Controls',help())
   $('close').onclick = () => dialog.close()
   dialog.onclick = e => { if (e.target === dialog) dialog.close() }
   dialog.onclose = () => { clock.last = performance.now() }
@@ -351,17 +385,17 @@ function connect() {
 
 async function json(url) {
   const response = await fetch(url)
-  if (!response.ok) throw new Error('Could not read ' + url)
+  if (!response.ok) throw new Error(t('Could not read {}',url))
   return response.json()
 }
 async function loadVersion(version) {
-  if (!index.versions.includes(version)) throw new Error('Unlisted data version')
+  if (!index.versions.includes(version)) throw new Error(t('Unlisted data version'))
   data = await json('./data/ryu/'+version+'.json')
   $('error').hidden = true
   setup()
 }
 function showError(error) {
-  $('error').textContent = 'Unable to load the trainer. ' + error.message
+  $('error').textContent = t('Unable to load the trainer.')+' '+error.message
   $('error').hidden = false
 }
 try {

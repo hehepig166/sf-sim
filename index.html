@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f8f5">
-  <title>SF Sim · Combo Trainer</title>
+  <title data-i18n>SF Sim · Combo Trainer</title>
   <link rel="icon" href="./favicon.svg">
   <link rel="stylesheet" href="./src/ui/style.css">
 </head>
@@ -12,12 +12,12 @@
   <header>
     <h1><img src="./favicon.svg" width="31" height="26" alt="">SF SIM</h1>
     <div class="tabs" aria-label="Training mode">
-      <button id="free" aria-pressed="true">Free practice</button>
-      <button id="guided" aria-pressed="false">Combo drills</button>
+      <button id="free" data-i18n aria-pressed="true">Free practice</button>
+      <button id="guided" data-i18n aria-pressed="false">Combo drills</button>
     </div>
     <nav>
-      <button id="moves" aria-label="Move list"><i data-icon="book"></i><span>Move list</span></button>
-      <button id="help" aria-label="Controls"><i data-icon="keyboard"></i><span>Controls</span></button>
+      <button id="moves" aria-label="Move list"><i data-icon="book"></i><span data-i18n>Move list</span></button>
+      <button id="help" aria-label="Controls"><i data-icon="keyboard"></i><span data-i18n>Controls</span></button>
       <span class="divide"></span>
       <button id="sound" class="tool" aria-label="Enable sound" title="Enable sound"><i data-icon="mute"></i></button>
       <button id="settings" class="tool" aria-label="Training settings" title="Training settings"><i data-icon="settings"></i></button>
@@ -30,13 +30,13 @@
       <canvas id="fighters" role="img" aria-label="Two stick figures on a training grid"></canvas>
       <div class="hud">
         <div class="player">
-          <div class="name"><b>P1</b>RYU</div>
+          <div class="name" data-i18n><b>P1</b>RYU</div>
           <div class="health"><div></div></div>
           <div class="drive" id="drive" aria-label="Drive available"></div>
         </div>
         <div class="infinite" aria-label="Unlimited time">∞</div>
         <div class="player cpu">
-          <div class="name">DUMMY<b>CPU</b></div>
+          <div class="name" data-i18n>DUMMY<b>CPU</b></div>
           <div class="health"><div id="life"></div></div>
           <div class="drive"></div>
         </div>
@@ -51,7 +51,7 @@
         <ol id="steps"></ol>
       </div>
       <aside id="history" aria-label="Input history">
-        <div class="history-head">Inputs<button class="tool" id="clear" title="Clear inputs" aria-label="Clear input history"><i data-icon="trash"></i></button></div>
+        <div class="history-head" data-i18n>Inputs<button class="tool" id="clear" title="Clear inputs" aria-label="Clear input history"><i data-icon="trash"></i></button></div>
         <div id="inputs"></div>
       </aside>
       <div id="hits"></div>
@@ -59,10 +59,10 @@
     </section>
     <section class="meter" id="meter" hidden>
       <div class="panelhead">
-        <h3>Frame meter</h3>
+        <h3 data-i18n>Frame meter</h3>
         <div class="legend">
-          <span class="startup">Startup</span><span class="active">Active</span>
-          <span class="hitstop">Hitstop</span><span class="recovery">Recovery</span><span class="hitstun">Stun</span>
+          <span class="startup" data-i18n>Startup</span><span class="active" data-i18n>Active</span>
+          <span class="hitstop" data-i18n>Hitstop</span><span class="recovery" data-i18n>Recovery</span><span class="hitstun" data-i18n>Stun</span>
         </div>
       </div>
       <div id="timeline">
@@ -92,25 +92,25 @@
         </label>
         <span class="divide"></span>
         <span class="readout" id="frame">F 000</span>
-        <button id="reset" aria-label="Reset" title="Reset attempt (R)"><i data-icon="reset"></i>Reset<kbd>R</kbd></button>
+        <button id="reset" data-i18n aria-label="Reset" title="Reset attempt (R)"><i data-icon="reset"></i>Reset<kbd>R</kbd></button>
       </div>
       <div id="live"><span id="status">Ready</span><span id="lastmove"></span></div>
       <div class="tools">
         <label id="practice" title="Dummy behavior">
           <i data-icon="target"></i>
           <select id="condition" aria-label="First contact">
-            <option value="hit">Normal hit</option><option value="counter">Counter hit</option>
-            <option value="punish">Punish counter</option><option value="block">Block</option>
-            <option value="right">Hold right</option><option value="left">Hold left</option>
-            <option value="whiff">Whiff</option>
-            <option value="rush">Drive Rush hit</option><option value="burnout">Burnout block</option>
+            <option data-i18n value="hit">Normal hit</option><option data-i18n value="counter">Counter hit</option>
+            <option data-i18n value="punish">Punish counter</option><option data-i18n value="block">Block</option>
+            <option data-i18n value="right">Hold right</option><option data-i18n value="left">Hold left</option>
+            <option data-i18n value="whiff">Whiff</option>
+            <option data-i18n value="rush">Drive Rush hit</option><option data-i18n value="burnout">Burnout block</option>
           </select>
           <i data-icon="down"></i>
         </label>
         <span class="divide"></span>
-        <button id="toggle-history" title="Input history (H)" aria-label="Input history"><i data-icon="history"></i><span>Inputs</span></button>
-        <button id="toggle-meter" title="Frame meter (F)" aria-label="Frame meter"><i data-icon="meter"></i><span>Frames</span></button>
-        <button id="toggle-pad" title="Input pad (P)" aria-label="Input pad"><i data-icon="pad"></i><span>Pad</span></button>
+        <button id="toggle-history" title="Input history (H)" aria-label="Input history"><i data-icon="history"></i><span data-i18n>Inputs</span></button>
+        <button id="toggle-meter" title="Frame meter (F)" aria-label="Frame meter"><i data-icon="meter"></i><span data-i18n>Frames</span></button>
+        <button id="toggle-pad" title="Input pad (P)" aria-label="Input pad"><i data-icon="pad"></i><span data-i18n>Pad</span></button>
       </div>
     </div>
   </main>
