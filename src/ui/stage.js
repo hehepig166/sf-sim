@@ -1,3 +1,4 @@
+import { FPS } from '../engine/clock.js'
 import { dummyJab, defenseAt } from '../engine/defense.js'
 import { throwPose } from '../engine/ingrid-actions.js'
 import { shotBox } from '../engine/sun-shot.js'
@@ -90,7 +91,7 @@ export function grabbedDummy(action,frame) {
   return {x:carry.foe,y:0,facing:-action.grabRoot.facing,pose:'captured',progress:carry.q,carry}
 }
 
-export function makeStage(canvas) {
+export function makeStage(canvas,invalidate=()=>{}) {
   const ctx = canvas.getContext('2d')
   let width, height, ratio
   new ResizeObserver(() => {
@@ -99,12 +100,13 @@ export function makeStage(canvas) {
     ratio = Math.min(window.devicePixelRatio || 1, 2)
     canvas.width = Math.round(width * ratio)
     canvas.height = Math.round(height * ratio)
+    invalidate()
   }).observe(canvas)
 
   return (session,time,boxes=false) => {
     if (!width || !height) return
     const {frame,actions,position:p} = session
-    if (session.demo) time = frame / 60
+    if (session.demo) time = frame / FPS
     const actor = actions.findLast(a => a.start<=frame)
     const state = phase(actor,frame)
     const a = state === 'idle' || state === 'rush' ? null : actor

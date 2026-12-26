@@ -40,6 +40,12 @@ The CPU meter distinguishes hitstop, hitstun, blockstun and knockdown. A gap in 
 - [Melee contact](collision.md) checks each projected active tick for an overlap between a strike and the standing target. Pushback depends on the move and outcome. It takes six unfrozen ticks and transfers to the attacker at the corner. Projectile arrival still uses a distance estimate.
 - The simulator has six Drive bars. A cancel spends three and adds a shared freeze and a moving phase. Reset restores the bars. See the [Drive assumptions](routes.md#cancel-drive-rush).
 
+## Frame meter and display timing
+
+The [80-cell meter](https://zenn.dev/shiryutech/articles/sf6-frame-meter-shimmy) wraps at the right edge. The trainer writes the attacker and defender into matching columns. At F80 the first column shows F80 while columns 1–79 still show F1–F79 at lower brightness. The ruler stays fixed, and the playback counter shows the absolute frame. Pointer input remembers the displayed frames at the start of a drag.
+
+At 1×, [the simulation clock](../src/engine/clock.js) advances 60 ticks per second. The stage presents a changed tick once, with additional redraws for resizing or inspecting a paused frame. Gamepad polling and timestamped inputs still run between paints. In Chrome with simulated refresh rates of 60, 75, 90, 120, 144, 165 and 240 Hz, the fight canvas drew 60 times in a second. At 30 Hz it drew 30 times while the simulation still advanced 60 ticks. These are controlled timing checks. Real throughput depends on display refresh and browser scheduling.
+
 ## Browser timing check
 
 In a local headless Chrome run at 1440 × 900, the first drill played with a median animation callback interval of 16.7 ms and a 95th percentile of 16.8 ms over 150 intervals. No interval exceeded 25 ms. A separate batch of 4,000 attempts across the eight routes processed 475,000 simulation ticks including state inspection in about 184 ms after warmup. The batch excludes input devices, drawing, network time and presentation. These figures describe this run only. To compare machines, run the same eight routes cyclically in a foreground page, measure the simulation batch with `performance.now()`, then measure successive `requestAnimationFrame` timestamps during a demo. A high-speed camera or device timestamps are still needed for physical input latency.

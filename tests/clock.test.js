@@ -25,3 +25,17 @@ test('pause preserves the fractional tick, including a long idle interval', () =
   assert.equal(c.sample(10017),1)
   assert.equal(c.sample(11017),60)
 })
+
+test('a second of play advances 60 ticks and has at most 60 distinct paints',()=>{
+  for (const hz of [30,60,75,90,120,144,165,240]) {
+    const clock = new FrameClock()
+    let ticks=0, paints=0
+    for (let n=1;n<=hz;n++) {
+      const elapsed = clock.sample(n*1000/hz)
+      ticks += elapsed
+      if (elapsed) paints++
+    }
+    assert.equal(ticks,60)
+    assert.equal(paints,Math.min(60,hz))
+  }
+})

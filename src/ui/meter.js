@@ -3,6 +3,15 @@ import { phase } from '../engine/timing.js'
 import { t } from './i18n.js'
 import { directionIcon, attackIcon } from './notation.js'
 
+// Each column represents one simulation tick. At the right edge writing
+// wraps to column zero, leaving the older cells visible until replaced.
+export const METER_SIZE = 80
+
+export function meterFrame(latest,column) {
+  const frame = latest - (latest-column+METER_SIZE)%METER_SIZE
+  return frame>=0 ? frame : null
+}
+
 export function makeMeter() {
   const byId = id => document.getElementById(id)
   const seek = byId('seek')
@@ -11,7 +20,47 @@ export function makeMeter() {
   const target = byId('target')
   const ticks = byId('ticks')
   const cursor = byId('cursor')
-  let lastKey
+  const cells = Array.from({length:METER_SIZE},(_,i)=>{
+    const p1 = document.createElement('span')
+    const cpu = document.createElement('span')
+    track.append(p1)
+    target.append(cpu)
+    if (i%10===0) label(i)
+    return {p1,cpu}
+  })
+  label(METER_SIZE)
+  function label(n) {
+    const mark = document.createElement('span')
+    mark.style.left = n*100/METER_SIZE+'%'
+    mark.textContent = n
+    ticks.append(mark)
+  }
+
+  // Native keyboard seeking spans the full recording. Map pointer positions
+  // onto the visible ring, keeping that mapping stable throughout a drag.
+  let drag, latest = -1
+  function scrub(e) {
+    if (e.pointerId!==drag?.pointerId) return
+    const {left,width} = seek.getBoundingClientRect()
+    const column = Math.max(0,Math.min(METER_SIZE-1,Math.floor((e.clientX-left)/width*METER_SIZE)))
+    const at = meterFrame(drag.latest,column) ?? drag.latest
+    if (at===drag.at) return
+    drag.at = at
+    seek.value = at
+    seek.dispatchEvent(new Event('input',{bubbles:true}))
+  }
+  // Suppress the extra native range jump produced by a synthesized tap.
+  seek.addEventListener('touchstart',e=>e.preventDefault(),{passive:false})
+  seek.onpointerdown = e => {
+    if (e.button!==0 || drag || latest<0 || seek.disabled) return
+    e.preventDefault()
+    drag = {pointerId:e.pointerId,latest}
+    seek.setPointerCapture(e.pointerId)
+    scrub(e)
+  }
+  seek.onpointermove = scrub
+  seek.onlostpointercapture = () => { drag = null }
+
   const inputs = []
   function push(dir, buttons, tick) {
     const key = dir+buttons.join('')
@@ -30,6 +79,24 @@ export function makeMeter() {
   function clear() { inputs.length = 0; history.replaceChildren() }
   byId('clear').onclick = clear
 
+  function fill(actions,through) {
+    const first = Math.floor(through/METER_SIZE)*METER_SIZE
+    for (const [i,cell] of cells.entries()) {
+      const frame = meterFrame(through,i)
+      const previous = frame!=null && frame<first
+      if (cell.actions===actions && cell.frame===frame && cell.previous===previous) continue
+      const action = frame==null ? null : actions.findLast(a=>a.start<=frame)
+      const impact = action && lastImpact(actions,frame)
+      const dim = previous ? ' previous' : ''
+      cell.p1.className = action ? phase(action,frame)+dim : ''
+      cell.cpu.className = action ? dummyState(action,impact,frame).phase+dim : ''
+      cell.frame = frame
+      cell.previous = previous
+      cell.actions = actions
+    }
+  }
+
+  let lastKey
   function update(session,tick) {
     if (inputs.length && !byId('history').hidden) {
       const count = history.firstElementChild.firstElementChild
@@ -40,33 +107,21 @@ export function makeMeter() {
     const actions = session.last ? session.actions : session.example
     const last = actions.at(-1)
     const end = Math.max(last?.rush?.end ?? last?.end ?? 0,last?.defenderEnd ?? 0)
-    const size = Math.ceil(Math.max(60, Math.min(160, end)) / 10) * 10
-    const start = Math.max(0,end-size)
-    const key = actions.map(a => [a.id,a.start,a.contact,a.outcome,a.end,a.defenderEnd,a.rush?.start,a.move.jabs].join(':')).join('/')
-    if (key !== lastKey) {
+    const f = Math.min(session.frame,end)
+    const preview = !session.last && !!last
+    latest = drag?.latest ?? Math.min(end-1,preview ? METER_SIZE-1 : f)
+    // A cancel or change of contact can revise cells already on screen.
+    const key = actions.map(a=>[a.id,a.start,a.contact,a.outcome,a.end,a.defenderEnd,a.rush?.start,a.move.jabs].join(':')).join('/')
+    if (lastKey!==key) {
       lastKey = key
-      seek.min = start
-      seek.max = start + size
+      for (const cell of cells) cell.frame = undefined
+      seek.max = end
       seek.disabled = !last
-      seek.style.cursor = last ? 'ew-resize' : 'default'
       seek.title = t(last ? 'Pause and inspect the timeline' : 'Perform a move to view its frames')
-      const attacker = [], defender = []
-      for (let t = start; t < start + size; t++) {
-        const a = actions.findLast(a => a.start <= t)
-        const hit = lastImpact(actions,t)
-        attacker.push('<span class="'+phase(a,t)+'"></span>')
-        defender.push('<span class="'+dummyState(a,hit,t).phase+'"></span>')
-      }
-      track.innerHTML = attacker.join('')
-      target.innerHTML = defender.join('')
-      const step = size > 120 ? 30 : size > 70 ? 20 : 10
-      const labels = [0]
-      for (let t=step; t<=size-step*.75; t+=step) labels.push(t)
-      labels.push(size)
-      ticks.innerHTML = labels.map(t => '<span style="left:'+t/size*100+'%">'+(t+start)+'</span>').join('')
     }
-    const f = Math.max(start,Math.min(session.frame,start+size))
-    cursor.style.left = 100*(f-start)/size + '%'
+    fill(actions,latest)
+    const at = end===0 ? 0 : f===end ? (end-1)%METER_SIZE+1 : f%METER_SIZE+.5
+    cursor.style.left = 100*at/METER_SIZE+'%'
     seek.value = f
     const a = actions.findLast(a => a.start <= f)
     const hit = lastImpact(actions,f)

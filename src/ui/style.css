@@ -42,9 +42,10 @@ h4 {font-size:13px;font-weight:500;white-space:nowrap;color:var(--muted)}
 #ticks span {position:absolute;transform:translateX(-50%)}
 #ticks span:first-child {transform:none}
 #ticks span:last-child {transform:translateX(-100%)}
-#cursor {position:absolute;top:-5px;left:0;width:2px;background:var(--ink);height:48px;pointer-events:none}
+#cursor {transform:translateX(-1px);position:absolute;top:-5px;left:0;width:2px;background:var(--ink);height:48px;pointer-events:none}
 #cursor:before {content:"";position:absolute;left:-4px;top:-2px;border:5px solid transparent;border-top:6px solid var(--ink)}
-#seek {position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:ew-resize}
+#timeline .previous {filter:brightness(.72);opacity:.76}
+#seek {touch-action:none;position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:ew-resize}
 #timeline:focus-within:has(:focus-visible) {outline:2px solid var(--accent)}
 #clear {width:26px;height:28px;color:var(--muted)}
 #clear svg {width:16px}
@@ -278,7 +279,8 @@ h2 {font-size:19px;letter-spacing:-.5px}
   .legend span {gap:3px}
   .legend span:before {width:7px;height:7px}
   .panelhead h3 {display:none}
-  #readings {font-size:10px;white-space:normal}
+  #readings {font-size:10px;white-space:normal;min-height:2.8em}
+  #lesson:not([hidden]) ~ :is(#history,#hits) {top:max(33%,182px)}
   #ticks {font-size:9px}
   .padbody {gap:8px;padding:10px}
   #directions button {height:40px}

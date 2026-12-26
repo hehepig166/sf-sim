@@ -1,7 +1,7 @@
 import { Session } from './engine/session.js'
 import { Buttons } from './engine/buttons.js'
 import { CommandReader } from './engine/input.js'
-import { FrameClock } from './engine/clock.js'
+import { FPS, FrameClock } from './engine/clock.js'
 import { relative } from './engine/movement.js'
 import { inspect, lastImpact } from './engine/contact.js'
 import { characterData, roster } from './characters.js'
@@ -26,7 +26,8 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const dialog = $('dialog')
 const meter = makeMeter()
 for (const el of document.querySelectorAll('.drive')) el.innerHTML = '<span></span>'.repeat(6)
-const draw = makeStage($('fighters'))
+let paintedTick = -1, repaint = true
+const draw = makeStage($('fighters'),() => { repaint = true })
 for (const item of document.querySelectorAll('[data-icon]')) item.outerHTML = icon(item.dataset.icon)
 
 let index, data, session, reader, controls, drills, policy
@@ -152,6 +153,7 @@ function write(id,text) {
 }
 
 function render() {
+  if (paused) repaint = true
   const {frame, actions, demo, result, position} = session
   const hideLesson = free || position.y > 0
   if ($('lesson').hidden !== hideLesson) $('lesson').hidden = hideLesson
@@ -235,11 +237,17 @@ function sync(stamp = performance.now()) {
 }
 
 function loop() {
-  const before = tick
+  // Sample controls at display speed, but present a simulation tick only once.
+  // An input callback may already have advanced the clock since the last paint.
   if (!dialog.open) controls.poll()
   sync()
-  if (tick !== before) render()
-  draw(session,reduced ? 0 : tick/60,boxes)
+  const advanced = tick !== paintedTick
+  if (advanced) render()
+  if (advanced || repaint) {
+    draw(session,reduced ? 0 : tick/FPS,boxes)
+    paintedTick = tick
+    repaint = false
+  }
   requestAnimationFrame(loop)
 }
 
@@ -306,7 +314,7 @@ function options() {
     }
   }
   $('boxes').checked = boxes
-  $('boxes').onchange = e => { boxes = e.target.checked }
+  $('boxes').onchange = e => { boxes = e.target.checked; repaint = true }
   $('snapshots').onchange = async e => {
     const select = e.target
     loading(true)
@@ -394,7 +402,7 @@ function connect() {
       if (code === 'Space') $('pause').click()
       if (code === 'Period') step()
       if (code === 'KeyR') reset()
-      if (code === 'KeyB') boxes = !boxes
+      if (code === 'KeyB') { boxes = !boxes; repaint = true }
       const panel = {KeyH:'history',KeyF:'meter',KeyP:'pad'}[code]
       if (panel) $('toggle-'+panel).click()
     },
@@ -430,7 +438,7 @@ function connect() {
     session.frame = Math.min(session.finish,at)
     render()
   }
-  $('seek').onchange = e => e.target.blur()
+  $('seek').onkeydown = e => { if (e.key==='Escape') e.target.blur() }
   $('sound').onclick = () => {
     audio ??= new AudioContext()
     audio.resume()

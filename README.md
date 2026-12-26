@@ -1,6 +1,6 @@
 # SF Sim
 
-A browser practice tool for Ryu and Ingrid using Classic inputs. It uses two original stick figures and a plain grid. Timing runs at 60 ticks per second, independently of rendering. No installation, account or runtime network requests to external services are required.
+A browser practice tool for Ryu and Ingrid using Classic inputs. It uses two original stick figures and a plain grid. At normal speed the simulation runs at 60 ticks per second. The stage renders at most 60 frames per second and skips intermediate drawings on slower displays. No installation, account or runtime network requests to external services are required.
 
 ## Run locally
 
@@ -29,7 +29,7 @@ Free practice opens on the stage. Use **WASD** or the arrows to walk, crouch and
 For the first Ryu combo, select **Combo drills → Low kick cancel**. At the starting distance, hold **S** and tap **K**. As the kick connects, add **D**, release **S** and tap **O**. A successful early cancel skips 21 ticks of the original attack and scores 1,060 damage in the model. Press **Demo** to see the timing. Pause with **Space**, step with **.**, or drag the frame meter.
 
 - **Inputs** shows the newest changes first. The number is the hold duration in simulation ticks. The circle means neutral.
-- **Frames** adds button windows and the two action tracks. F0 is the first attack. Walking, dashes and jumps also run while the attack counter is idle.
+- **Frames** shows two fixed rows of 80 cells. Each cell is one tick. F0 is the first attack. After 80 ticks the cursor wraps left, and the previous pass stays dimmed until overwritten. Drag either row to inspect the visible frames. With the slider focused, use the arrow keys to step or Home and End to jump through the recording. Walking, dashes and jumps also run while the attack counter is idle.
 - **Free practice** and drills run the same moves. A legal move outside a drill still executes. The dummy guards gaps in a string. Both modes allow special cancels, light chains, target combos and Drive Rush cancels. For the latter, double-tap forward or press **Shift** or both medium buttons at neutral or forward. Each costs three bars.
 - **B** toggles [practice boxes](docs/collision.md). Red shows melee attacks, orange marks contact, blue shows vulnerable areas and gray shows body width. Choose **Hold left** or **Hold right** in free practice to test jumping light and medium kick cross-ups.
 - **Controls** lists gamepad and touch controls. On a standard gamepad, use the D-pad or left stick, X/Y/RB for punches, A/B/RT for kicks and LB for a Drive cancel.

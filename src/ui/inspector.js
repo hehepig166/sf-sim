@@ -1,3 +1,4 @@
+import { FrameClock } from '../engine/clock.js'
 import { vanishOffset } from '../engine/ingrid-actions.js'
 import { attackFrame, movingHurtboxes, pushbox } from '../engine/geometry.js'
 import { stage } from '../engine/movement.js'
@@ -183,12 +184,22 @@ export function bindInspector(data) {
   const table = $('move-rows').querySelector('tbody')
   const seek = $('move-tick')
   let current, timer
+  const clock = new FrameClock()
+  function animate(now) {
+    const steps = clock.sample(now,Number($('preview-speed').value))
+    if (steps) draw((Number(seek.value)-1+steps)%Number(seek.max)+1)
+    timer = requestAnimationFrame(animate)
+  }
   function playing(on) {
-    clearInterval(timer)
+    cancelAnimationFrame(timer)
     timer = null
     $('preview-play').innerHTML = icon(on?'pause':'play')
     $('preview-play').setAttribute('aria-label',t(on?'Pause':'Play'))
-    if (on) timer = setInterval(()=>draw(Number(seek.value)%Number(seek.max)+1),1000/(60*Number($('preview-speed').value)))
+    if (on) {
+      clock.last = performance.now()
+      clock.fraction = 0
+      timer = requestAnimationFrame(animate)
+    }
   }
   function draw(n) {
     const sample = inspectFrame(current.model,n,data.movement)
@@ -272,5 +283,5 @@ export function bindInspector(data) {
   $('back-one').onclick = () => { playing(false); draw(Math.max(1,Number(seek.value)-1)) }
   $('forward-one').onclick = () => { playing(false); draw(Math.min(Number(seek.max),Number(seek.value)+1)) }
   filter()
-  return () => clearInterval(timer)
+  return () => cancelAnimationFrame(timer)
 }
