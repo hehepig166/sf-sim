@@ -128,7 +128,7 @@ test('only the two rear kicks cross up, switch guard and push away from the impa
       assert.ok((s.position.foe-foe)*facing<0)
       assert.equal(totals(s.actions,s.frame).hits,1)
       assert.equal(air(id,30,164,back,facing).last.outcome,'block')
-      assert.equal(air(id,30,280,front,facing).last.outcome,'block')
+      assert.equal(air(id,30,320,front,facing).last.outcome,'block')
     }
     for (const id of ['5LP','5MP','5HP','5HK']) {
       assert.equal(air(id,30,164,'hit',facing).last.outcome,'whiff')

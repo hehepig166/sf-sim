@@ -61,6 +61,27 @@ The **In practice** filter selects 59 of 73 reference entries. Both snapshots us
 
 The pose sampler places joints each tick. The engine uses those positions and a reach limit to estimate attack shapes. The preview and practice stage share the geometry functions. The gallery provides visual references. No gallery animations or game collision assets are embedded. The game build, pushback, contact height, launch arcs, exact multi-hit intervals for bursts, and projectile release and pause positions still need independent verification.
 
+## Corner carry
+
+[Compare a medium kick and a side switch](ingrid-spacing.png) at reset spacing. The images count the first input as F1 and include hitstop. With 164 units between the fighters, medium Sun Rise carries the dummy about 202 trainer units by the second hit and 494 by wake-up. The final gap is 408. Previously every strength moved the dummy by 58 on hit and 22 on block.
+
+The [Ingrid Laboratory comparison](https://sf6-ingrid-laboratory.tech/special.html) shows how far apart the fighters stand after each hit and block. Compare [medium on hit](https://sf6-ingrid-laboratory.tech/image/special/sunrise-M-hit.webp) with [medium on guard](https://sf6-ingrid-laboratory.tech/image/special/sunrise-M-guard.webp). I used the rear feet in the idle poses, the [close guard example](https://sf6-ingrid-laboratory.tech/image/special/sunvanish-front-guard.webp) and the floor ticks to estimate the extra gap. The [move guide](https://dood.gg/en/street-fighter-6/ingrid/how-to-use/) also describes medium Sun Rise as an advancing ender.
+
+These values are **trainer outputs** at minimum starting distance (148), rounded to whole trainer units. Carry measures how far the defender moved toward the wall. Gap measures the final distance between the two fighters. The reference stills constrain the gap. They cannot establish the starting positions, the exact carry or the path between hits.
+
+| Move | Carry on hit | Carry on block | Gap on hit | Gap on block |
+| --- | ---: | ---: | ---: | ---: |
+| Light Sun Rise | 267 | 39 | 383 | 155 |
+| Medium Sun Rise | 510 | 261 | 408 | 159 |
+| Heavy Sun Rise without a follow-up | 413 | 266 | 312 | 164 |
+| OD Sun Rise | 432 | 229 | 388 | 185 |
+| Forward + three kicks | 295 | 0 | 443 | 148 |
+| Down + three kicks | 314 | 37 | 462 | 185 |
+
+[Spacing estimates](../src/engine/ingrid-specials.js) are shared by both patches and kept outside the imported timing data. The [spatial simulation](../src/engine/spatial.js) lets a connected advancing strike move both fighters. Recoil waits through hitstop. A block spreads recoil over six ticks and transfers excess motion back to the attacker at a wall. A grounded knockdown uses 24 ticks and stops at the wall. Heavy Sun Rise uses a slower 54-tick drift that ends early on a follow-up hit. An airborne hip drop after OD Sun Flare keeps its separate bounce so the medium kick can catch it.
+
+Run `node --test tests/spacing.test.js` to check both facings and both snapshots. For a direct comparison, capture the same starting floor marks, first impact, final impact and wake-up in training mode. Record the patch and the defender’s recovery choice.
+
 ## Checking Sun Flare and Solar Burst
 
 The [Sun Flare comparison](https://note.com/takukakugamer/n/n948d77e482b2?hl=en) groups the attacks by reach and hit count. Medium preserves crests. Heavy spends up to two. OD starts one level higher and costs two Drive bars. These are the four resulting grounded attacks.
@@ -69,8 +90,8 @@ The [Sun Flare comparison](https://note.com/takukakugamer/n/n948d77e482b2?hl=en)
 |---|---:|---|---|
 | MP with any count or HP with zero | 1 | Just short of round start | Misses at 450 units |
 | HP with one or OD with zero | 2 | Slightly past round start | Hits at 450, misses at 600 |
-| HP with at least two or OD with one | 3 | Full screen | Hits at 984, corner to corner |
-| OD with at least two | 4 | Full screen | Hits at 984, corner to corner |
+| HP with at least two or OD with one | 3 | Full screen | Hits at 1,792, corner to corner |
+| OD with at least two | 4 | Full screen | Hits at 1,792, corner to corner |
 
 [Inspect a full beam through the defender in hitstop](beam-contact.png) or [compare the earlier reach and pose revisions](beam-check.png). The images show the same inputs, spacing and camera scale. To check the poses in the trainer, open **Move list**, search for `214HP` or `214PP`, select a crest count and use the frame arrows. The air preview uses a neutral jump with the input on jump frame 17.
 

@@ -14,25 +14,46 @@ const recoil = {
 }
 const weights = [6,5,4,3,2,1]
 
-function pushAt(impact,frame) {
+// The comparisons measure the final gap. Include the caster's remaining
+// travel so her recovery doesn't eat the knockback. Keep launchers close
+// for the aerial follow-up, and let a new hit replace the remaining drift.
+function spacingPush(body,action,event,elapsed) {
+  const {id,move,guard,launch} = action
+  const duration = guard ? 6 : launch ? 54 : 24
+  if (elapsed>=duration) return 0
+  const remaining = move.riseFrames && !launch
+    ? riseOffset(id,move,move.total).x-riseOffset(id,move,actionTick(action,event.frame)).x : 0
+  const distance = stage.unit*(guard ? move.spacing.block : move.spacing.hit)+remaining
+  const curve = t => launch ? t**4 : t*(2-t)
+  const delta = distance*(curve((elapsed+1)/duration)-curve(elapsed/duration))
+  // On block excess push returns to the attacker. Knockdown ends at the wall.
+  return event.side*(guard ? delta : Math.min(delta,stage.edge-event.side*body.foe))
+}
+
+function pushAt(body,impact,frame) {
   if (!impact || impact.action.move.grab) return 0
   const {action,event} = impact
   const elapsed = frame-event.frame-event.stop-1
-  if (elapsed<0 || elapsed>=weights.length) return 0
-  if (event!==action.events.at(-1)) return 0
+  if (elapsed<0 || event!==action.events.at(-1)) return 0
+  if (action.move.spacing && (action.guard || action.knockdown) && !action.juggle) {
+    return spacingPush(body,action,event,elapsed)
+  }
+  if (elapsed>=weights.length) return 0
   const distance = action.move.impact ? (action.crumple ? .15 : action.guard ? 1.2 : 1.85) : recoil[action.id]?.[action.guard ? 1 : 0] ??
     (action.knockdown ? .52 : action.move.airborne ? .13 : .2)
   return event.side*stage.unit*distance*weights[elapsed]/21
 }
 
-function advanceRoot(body,id,move,t) {
+function advanceRoot(body,id,move,t,connected) {
   if (move.vanish) {
     if (t===move.invulnerable[1]+1) body.move(body.facing*vanishShift(move,body.gap))
     return
   }
   if (!move.airborneFrames && !move.riseFrames && !move.groundRush) return
   const delta = riseOffset(id,move,t).x-riseOffset(id,move,t-1).x
-  if (delta) body.move(body.facing*delta)
+  // A connected advancing strike carries the opponent through the next
+  // active window. A miss still stops against the standing body.
+  if (delta) body.move(body.facing*delta,move.spacing && connected ? 1 : 0)
 }
 
 // The launch arc is an approximation. Keep its clock frozen during a
@@ -68,7 +89,7 @@ export function stepWorld(body,actions,frame,locked) {
   body.foeLift = launchHeight(actions,frame,impact)
   const actor = actions.findLast(a => a.start <= frame)
   const state = phase(actor,frame)
-  const push = pushAt(impact,frame)
+  const push = pushAt(body,impact,frame)
   body.step({locked,frozen:state==='hitstop',push,
     rush:state==='rush' ? frame-actor.rush.moveAt : null})
   positionThrow(body,actor,frame)
@@ -83,7 +104,9 @@ export function stepWorld(body,actions,frame,locked) {
     return
   }
   if (actor?.launch && frame>actor.launch) return
-  if (actor && state!=='hitstop') advanceRoot(body,actor.id,actor.move,actionTick(actor,frame))
+  if (actor && state!=='hitstop') {
+    advanceRoot(body,actor.id,actor.move,actionTick(actor,frame),actor.outcome!=='whiff' && frame>actor.contact)
+  }
 }
 
 // Resolve the release position after pending recoil, then let the projectile
@@ -93,7 +116,7 @@ export function projectShot(body,actions,frame,start,id,move) {
   for (let f=frame+1;f<start;f++) stepWorld(future,actions,f,true)
   for (let t=1;t<=move.startup;t++) {
     const f = start+t-1
-    if (f>frame) future.step({locked:true,push:pushAt(lastImpact(actions,f),f)})
+    if (f>frame) future.step({locked:true,push:pushAt(future,lastImpact(actions,f),f)})
   }
   const root = future.snapshot()
   const target = hurtboxes(root.foe,0,-root.facing)
@@ -117,9 +140,9 @@ export function project(body,actions,frame,start,id,move) {
   for (let t=1;t<=end;t++) {
     const f = start+t-1
     if (f>frame) {
-      const push = contacts.length ? 0 : pushAt(lastImpact(actions,f),f)
+      const push = contacts.length ? 0 : pushAt(future,lastImpact(actions,f),f)
       future.step({locked:true,push})
-      advanceRoot(future,id,move,t)
+      advanceRoot(future,id,move,t,contacts.length>0)
     }
     const index = activeIndex(move,t)
     if (index<0 || contacts.at(-1)?.index===index) continue

@@ -69,7 +69,7 @@ export function throwPose(action,frame) {
   const lerp = k => a[k]+(b[k]-a[k])*u
   const to = x+lerp(1)*facing
   const target = Math.max(-stage.edge,Math.min(stage.edge,to))
-  return {x:x+target-to,foe:target, lift:lerp(2), rotation:lerp(3)*facing, q}
+  return {x:x+(target-to),foe:target, lift:lerp(2), rotation:lerp(3)*facing, q}
 }
 
 export function positionThrow(body,action,frame) {

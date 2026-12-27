@@ -37,6 +37,14 @@ function shot(row,shotId) {
   }
 }
 
+// Estimated extra separation from close contact in source distance units.
+// See docs/ingrid.md for the visual references and calibration limits.
+const spacing = {
+  '236LK':{hit:2.10,block:.06}, '236MK':{hit:2.32,block:.10},
+  '236HK':{hit:1.50,block:.14}, '236KK':{hit:2.14,block:.33},
+  '6KKK':{hit:2.63,block:0}, '2KKK':{hit:2.80,block:.33}
+}
+
 export function extendIngrid(moves,reference,version) {
   const rows = new Map(reference.map(r=>[r.id,r]))
   const leap = rows.get('8HK > 8HK')
@@ -52,6 +60,7 @@ export function extendIngrid(moves,reference,version) {
   moves['236PP'] = {...shot(od,'236LP'),shots:{M:shot(od,'236MP'),H:shot(od,'236HP')}}
   moves['236HK'] = rise(rows.get('236HK'),true)
   moves['236KK'] = rise(rows.get('236KK'),false)
+  for (const [id,distances] of Object.entries(spacing)) moves[id] = {...moves[id],spacing:distances}
   const rising = rows.get('236236K')
   // The table gives total damage and three windows, without a per-hit split.
   // Keep the hold bonus on the last impact, after both input thresholds.

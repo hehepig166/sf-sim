@@ -1,6 +1,11 @@
 // Original training coordinates. Widths, pushback and projectile speeds are
 // adjustable approximations. Only locomotion rates come from the move snapshot.
-export const stage = { unit:112, body:148, edge:492, spawn:164, dashGap:10 }
+const unit = 112
+// Four major floor squares per side. Camera framing is independent of the walls.
+export const stage = { unit, body:148, edge:8*unit, spawn:164, dashGap:10 }
+// The stick rig needs more room at rest than the source pushboxes.
+// Account for that padding only when clearing the other fighter.
+const contactWidth = .66*stage.unit
 const clampX = x => Math.max(-stage.edge,Math.min(stage.edge,x))
 const horizontal = dir => (dir-1)%3-1
 
@@ -44,7 +49,17 @@ export class Movement {
     if (dir === prev || dir === 5) return false
     // A short tap can begin and end between two animation frames.
     // Releasing up before the horizontal key must preserve a diagonal jump.
-    if (!locked && !this.locked && !(this.pending >= 7 && dir < 7)) this.pending = dir
+    const diagonal = dir===7 || dir===9
+    if (!locked && !this.locked) {
+      const pendingJump = this.pending>=7
+      if (!pendingJump || diagonal) this.pending = dir
+    } else if (diagonal && this.jump?.age<this.rates.jumpPrep && this.jump.dx===0) {
+      // A keyboard diagonal may arrive on successive ticks. A neutral jump
+      // can pick up the second key during preparation, never in the air.
+      const age = this.jump.age
+      this.beginJump(horizontal(dir))
+      this.jump.age = age
+    }
     const doubled = (dir === 4 || dir === 6) && prev === 5 &&
       this.tap?.dir === dir && this.time-this.tap.time <= stage.dashGap
     this.tap = doubled ? null : {dir,time:this.time}
@@ -60,10 +75,10 @@ export class Movement {
     return false
   }
 
-  move(dx, push = false) {
+  move(dx, push = 0) {
     const intended = clampX(this.x+dx)
     const overlap = stage.body-(this.foe-intended)*this.facing
-    if (push && overlap>0) this.foe = clampX(this.foe+overlap*this.facing*.55)
+    if (push && overlap>0) this.foe = clampX(this.foe+overlap*this.facing*push)
     this.x = clampX(intended-this.facing*Math.max(0,stage.body-(this.foe-intended)*this.facing))
   }
 
@@ -77,8 +92,21 @@ export class Movement {
       shift:shift*settle}
   }
 
+  beginJump(dir) {
+    this.heading = this.facing*dir
+    const distance = this.heading===1 ? this.rates.jumpForwardDistance : this.rates.jumpBackDistance
+    this.takeoff(dir*stage.unit*distance)
+  }
+
   takeoff(dx) {
     // Separate the bodies over the descent, including when the jump crosses.
+    const padding = stage.body-contactWidth
+    const overlap = dx*this.facing-(this.gap-stage.body)
+    if (overlap>0 && dx*this.facing>0) {
+      const room = stage.edge-this.foe*this.facing
+      if (room>=contactWidth/2) dx += this.facing*padding*Math.min(1,overlap/contactWidth)
+      else dx = this.facing*Math.min(dx*this.facing,this.gap)
+    }
     const aim = clampX(this.x+dx)
     const facing = Math.sign(this.foe-aim) || this.facing
     const space = Math.max(0,stage.body-Math.abs(this.foe-aim))
@@ -103,7 +131,7 @@ export class Movement {
       this.x = clampX(this.x + (next-this.foe)-push)
       this.foe = next
     }
-    const {jumpPrep,jumpAir,jumpLanding,jumpForwardDistance,jumpBackDistance,walkForward,walkBack} = this.rates
+    const {jumpPrep,jumpAir,jumpLanding,walkForward,walkBack} = this.rates
     const dir = this.pending ?? this.dir
     this.pending = undefined
     const dx = horizontal(dir)
@@ -113,10 +141,7 @@ export class Movement {
     if (this.jump?.hover>0) this.jump.hover--
     else if (this.jump && ++this.jump.age >= jumpPrep+jumpAir+jumpLanding) this.jump = null
     if (this.dash && this.dash.age >= this.dash.length) this.dash = null
-    if (!this.locked && !locked && dir >= 7) {
-      this.heading = this.facing*dx
-      this.takeoff(dx*stage.unit*(this.heading===1 ? jumpForwardDistance : jumpBackDistance))
-    }
+    if (!this.locked && !locked && dir >= 7) this.beginJump(dx)
     if (this.jump) {
       const age = this.jump.age
       if (age >= jumpPrep && age <= jumpPrep+jumpAir) {
@@ -143,7 +168,7 @@ export class Movement {
       const {age,length,dx} = this.dash
       this.progress = ++this.dash.age/length
       this.pose = 'dash'
-      this.move(dx*((1-age/length)**2-(1-this.progress)**2),true)
+      this.move(dx*((1-age/length)**2-(1-this.progress)**2),.55)
     } else if (rush != null) {
       this.move(Math.max(2,10-rush*.23)*this.facing)
       this.pose = 'dash'
@@ -152,7 +177,7 @@ export class Movement {
     } else if (!locked && (dir === 4 || dir === 6)) {
       const old = this.x
       this.heading = this.facing*dx
-      this.move(dx*stage.unit*(this.heading === 1 ? walkForward : walkBack),true)
+      this.move(dx*stage.unit*(this.heading === 1 ? walkForward : walkBack),.55)
       this.distance += Math.abs(this.x-old)
       this.pose = 'walk'
       this.progress = this.distance/64%1

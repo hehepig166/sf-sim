@@ -40,6 +40,14 @@ The estimates below describe the trainer. Starting distance is measured between 
 
 [Shoryu](https://shoryu.site/character/ryu) records a change from 0.378 to 0.333 for a blocked 5LP. On hit, 5LP, 2LP and 2LK currently push by 0.24, 0.22 and 0.27 source units respectively over six unfrozen ticks. These are fitted values. The corner returns excess displacement to the attacker. Walking back into range permits another hit.
 
+### Jump clearance and walls
+
+Both fighters use the [selected movement snapshot](../data/README.md) for the free jump. A forward jump travels 1.90 distance units, or 212.8 trainer units. A backward jump travels 1.52. If up arrives first, the trainer accepts a diagonal through the four preparation ticks. After lift-off a horizontal input cannot steer the jump. The input tolerance is a trainer choice.
+
+A standing pair of stick figures takes 148 trainer units of space. Using that visual width for crossover also counted the extra space between the figures as distance to jump. We now estimate the close pushbox spacing at 0.66 distance units, using [a point-blank Ryu example](https://github.com/colefoster/sf6-remake) as a proxy for both fighters. The jump accounts for the drawing padding as it passes the standing body. From a gap of 280 the attacker can clear the dummy. From 300 the attacker lands in front. We reserve half the estimated contact width behind the dummy for a side switch. A stationary dummy against the wall stays in the corner, consistent with [this player discussion](https://www.reddit.com/r/StreetFighter/comments/1j86i95/). These are test cases for the model. Ingrid’s exact thresholds still need measurements.
+
+[An independent carry comparison](https://note.com/finalmmin/n/n6b59f774c747) divides the training floor into eight large squares. The [medium Sun Rise image](https://sf6-ingrid-laboratory.tech/image/special/sunrise-M-hit.webp) shows 20 small intervals per large division. At our estimated ten intervals per source unit, four large squares from center to either wall give 896 trainer units. The thin floor marks track world position when the camera pans. The camera keeps a fixed scale through the jump. Exact wall offsets and maximum on-screen separation are unverified.
+
 ### Cross-ups
 
 [The move guide](https://dood.gg/en/street-fighter-6/ryu/how-to-use/) describes narrow rear coverage for jumping light kick and wider coverage for jumping medium kick. The trainer gives both kicks a rear heel box. The attacker's side at contact controls guard and recoil. Facing changes on landing. Very early swings can miss overhead.

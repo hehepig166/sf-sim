@@ -1,4 +1,5 @@
 import { FPS } from '../engine/clock.js'
+import { stage } from '../engine/movement.js'
 import { dummyJab, defenseAt } from '../engine/defense.js'
 import { throwPose } from '../engine/ingrid-actions.js'
 import { shotBox } from '../engine/sun-shot.js'
@@ -9,7 +10,7 @@ import { drawFighter, samplePose } from '../motion/index.js'
 import { poseProgress, defenderPhase, phase } from '../engine/timing.js'
 
 function grid(ctx, width, height, scale, center, floor) {
-  const cell = scale*96
+  const cell = scale*stage.unit
   ctx.beginPath()
   for (let x=center%cell; x<width; x+=cell) {
     ctx.moveTo(x,0)
@@ -28,6 +29,16 @@ function grid(ctx, width, height, scale, center, floor) {
   ctx.fillRect(center-1,0,2,floor)
   ctx.fillStyle='#282a1f32'
   ctx.fillRect(0,floor,width,1.5)
+  // Fixed world marks. A longer tick is one major square. The end marks
+  // stay at the actual walls even when the camera pans during a combo.
+  const end = stage.edge/stage.unit*10
+  for (let i=-end;i<=end;i++) {
+    const x = center+i*cell/10
+    const wall = Math.abs(i)===end
+    const h = wall ? 32 : i%20===0 ? 13 : i%5===0 ? 7 : 3
+    ctx.fillStyle = wall ? '#cb452288' : '#282a1f32'
+    ctx.fillRect(Math.round(x),floor-h/2,wall ? 3 : 1,h)
+  }
 }
 
 const clamp = t => Math.min(1, Math.max(0, t))
