@@ -81,7 +81,8 @@ function reset() {
 function setup() {
   const drill = drills[choice]
   lastStats = null
-  session = new Session(data.moves, free ? [] : drill.route, {...policy,initialCrests,driveMode,jab:free && data.character==='Ingrid' && dummyJab}, $('condition').value, data.movement)
+  const crests = free ? initialCrests : drill.crests ?? initialCrests
+  session = new Session(data.moves, free ? [] : drill.route, {...policy,initialCrests:crests,driveMode,jab:free && data.character==='Ingrid' && dummyJab}, $('condition').value, data.movement)
   $('crests').hidden = data.character!=='Ingrid'
   $('guided').setAttribute('aria-pressed', !free)
   $('free').setAttribute('aria-pressed', free)
@@ -96,7 +97,7 @@ function showDrill() {
   $('title').textContent = t(drill.title)
   $('drill').replaceChildren(...drills.map((item,i)=>new Option(pad(i+1)+' · '+t(item.title),i,false,i===choice)))
   $('steps').innerHTML = drill.route.map((id,n) => {
-    const m = data.moves[id]
+    const m = session.example[n]?.move ?? data.moves[id]
     return '<li title="'+t(m.name)+'">'+notation(id)+'<small>'+(n ? '' : t('{}f startup',m.startup))+'</small></li>'
   }).join('')
 }
@@ -116,12 +117,12 @@ function demoInputs() {
     meter.clear()
   }
   const record = (d,buttons,t) => {
-    if (t > historyFrame && t <= session.frame) meter.push(d,buttons,t)
+    if ((historyFrame<0 || t>historyFrame) && t<=session.frame) meter.push(d,buttons,t)
   }
   for (const {id,press} of session.actions) {
     const directions = [...id.match(/^\d+/)[0]].map(Number)
     const keys = id.match(/[LMH]?[PK]/g)
-    const buttons = keys.map((key,i)=>key.length===2 ? key : (i ? 'M' : 'L')+key)
+    const buttons = keys.map((key,i)=>key.length===2 ? key : 'LMH'[i]+key)
     directions.slice(0,-1).forEach((d,n) => record(d,[],press-2*(directions.length-1-n)))
     record(directions.at(-1),buttons,press)
     record(5,[],press+2)
@@ -181,11 +182,18 @@ function render() {
   const c = a && cancelWindow(a,{special:true},policy,frame)
   const open = c && frame >= c.open && frame <= c.close
   const cut = a?.transition && actions[actions.indexOf(a)-1].end - a.start
-  const cancel = open ? t('Cancel open · {}f',c.close-frame+1)
+  // Use the same buffered link window for the prompt and the input check.
+  const follow = a?.juggle && (free ? a.juggle.follow.at(-1) : session.route[actions.indexOf(a)+1])
+  const link = follow && frame>=a.events.at(-1).frame && nextWindow(a,data.moves,follow,policy)
+  const cue = link && frame<=link.close
+  const arrow = free && cue && follow.endsWith('KKK')
+    ? follow==='2KKK' ? '↓ ' : position.facing===1 ? '→ ' : '← ' : ''
+  const cancel = cue ? arrow+(frame<link.open ? t('Link in {}f',link.open-frame) : t('Link now · {}f',link.close-frame+1))
+    : open ? t('Cancel open · {}f',c.close-frame+1)
     : a?.rush && frame < a.rush.end ? t('Drive cancel · −3 bars')
     : a?.transition && frame < a.start+32 ? t(labels[a.transition])+(cut > 0 ? ' · '+t('{}f skipped',cut) : '') : ''
   write('cancel',cancel)
-  $('cancel').classList.toggle('open',!!open)
+  $('cancel').classList.toggle('open',!!open || !!cue && frame>=link.open)
   if (lastStats !== hits+'/'+damage) {
     lastStats = hits+'/'+damage
     $('hits').innerHTML = hits ? '<b>'+hits+' '+t(hits===1?'HIT':'HITS')+'</b>'+damage+' '+t('DMG') : ''
@@ -317,7 +325,8 @@ function options() {
     }
   }
   if ($('initial-crests')) {
-    $('initial-crests').value = initialCrests
+    $('initial-crests').value = session.policy.initialCrests
+    $('initial-crests').disabled = !free && drills[choice].crests!=null
     $('initial-crests').onchange = e => {
       initialCrests = Number(e.target.value)
       setup()
@@ -503,9 +512,17 @@ async function loadVersion(version,fighter=data.character.toLowerCase()) {
   ])
   const next = characterData(source)
   next.gallery = gallery
+  const drillId = data ? drills[choice]?.id : new URLSearchParams(location.search).get('drill')
   if (data?.character!==next.character) choice = initialCrests = 0
   data = next
   drills = data.drills
+  if (drillId) {
+    const selected = drills.findIndex(d=>d.id===drillId)
+    if (selected>=0) {
+      choice = selected
+      if (!session) free = false
+    }
+  }
   if (choice>=drills.length) choice = 0
   policy = data.policy
   $('character').value = fighter

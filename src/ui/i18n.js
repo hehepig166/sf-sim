@@ -21,6 +21,11 @@ const zh = {
   'OD Sun Rise finish':'OD 日升踢收尾','OD Sun Shot finish':'OD 太阳弹收尾',
   'Sun Flare into Cosmic Ray':'太阳耀斑接宇宙射线','OD Sun Shot into Cosmic Ray':'OD 太阳弹接宇宙射线',
   'OD Sun Rise into Cosmic Ray':'OD 日升踢接宇宙射线','Low kick into Sun Flare':'下中脚接太阳耀斑',
+  'Heavy beam into forward teleport':'重激光接前瞬移','OD beam into hip drop':'OD 激光接下瞬移',
+  'Link in {}f':'{} 帧后目押','Link now · {}f':'现在目押 · 剩 {} 帧',
+  'Down teleport needs OD with 2 crests':'下瞬移需接在 2 枚纹章的 OD 激光后',
+  'Need 2 crests for heavy or 1 for OD':'重激光需 2 枚纹章，OD 需 1 枚',
+  'Use forward teleport after a 3-hit beam':'三段激光后接前瞬移',
   'Heel Kick into Shining Sun':'俏丽踵击接耀日',
   'Low kick into Sun Rise':'下中脚接日升踢', 'Light kick link':'目押接轻脚',
   'Three jabs into Sun Rise':'三轻拳接日升踢', 'Light chain into a link':'轻拳连打接目押',
@@ -146,6 +151,8 @@ export function pageTranslator(root) {
 }
 
 const messages = {
+  early:'{}f early',late:'{}f late',beamCrests:'Need 2 crests for heavy or 1 for OD',
+  beamForward:'Use forward teleport after a 3-hit beam',beamDown:'Down teleport needs OD with 2 crests',
   airWindow:'Solar Burst · Neutral or forward jump, F{}',
   driveLow:'Need {} Drive bars',vanishDirection:'Hold forward, down or back',
   driveEmpty:'Drive empty · Reset to refill', noCancel:'No Drive cancel here',

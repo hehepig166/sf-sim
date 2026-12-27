@@ -16,7 +16,8 @@ if (!roster.includes(character) || !index.versions.includes(version) ||
 const data = characterData(read(character+'/'+version))
 const {drills,policy} = data
 if (!drills[number-1]) throw new Error(usage)
-const s = new Session(data.moves,drills[number-1].route,policy,'hit',data.movement)
+const {route,crests=0} = drills[number-1]
+const s = new Session(data.moves,route,{...policy,initialCrests:crests},'hit',data.movement)
 const last = s.example.at(-1)
 for (let frame=0; frame<=Math.max(last.end,last.defenderEnd); frame++) {
   if (frame) s.tick()

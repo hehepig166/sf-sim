@@ -39,8 +39,12 @@ export function characterData(source) {
   if (character==='ryu') return {...base,drills,policy}
   if (character!=='ingrid') throw new Error('Unknown character')
   return {
-    ...base,drills:source.moves['2MK'].hit>=2
-      ? [...ingridDrills,{title:'Low kick into Sun Flare',route:['2MK','214MP']}] : ingridDrills,
+    ...base,drills:[
+      ...ingridDrills,
+      ...(source.moves['2MK'].hit>=2 ? [{title:'Low kick into Sun Flare',route:['2MK','214MP']}] : []),
+      {id:'beam-forward',title:'Heavy beam into forward teleport',crests:2,route:['214HP','6KKK']},
+      {id:'beam-down',title:'OD beam into hip drop',crests:2,route:['214PP','2KKK','236MK']}
+    ],
     policy:{...policy,commandNormals:['6MP','6HP','4MK','4HP'], motions:['236236P','236236K','236P','236K','214P','22K']},
     moves:extendIngrid({...source.moves,...sunFlareMoves(source.reference),...ingridActions(source.reference),
       '236LP':{...source.moves['236LP'],sunShot:true},

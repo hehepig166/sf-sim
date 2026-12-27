@@ -35,6 +35,7 @@ const plus = () => `<svg class="plus" role="img" aria-label="${t('plus')}" viewB
 // Directions in sequence, plus signs only between simultaneous inputs.
 export function notation(id) {
   const directions = [...id.match(/^\d+/)[0]].filter(d => d !== '5').map(d => directionIcon(d,true)).join('')
-  const attacks = id.match(/[LMH]?[PK]/g).map(key => attackIcon(key.length===1 ? 'A'+key : key))
+  const keys = id.endsWith('KKK') ? ['LK','MK','HK'] : id.match(/[LMH]?[PK]/g)
+  const attacks = keys.map(key => attackIcon(key.length===1 ? 'A'+key : key))
   return '<span class="cmd">'+[directions,...attacks].filter(Boolean).join(plus())+'</span>'
 }

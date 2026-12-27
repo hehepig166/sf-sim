@@ -319,6 +319,12 @@ main:has(#meter[hidden]) #steps small {display:none}
 .targets .cmd {margin:0}
 .targets .attack {width:24px;height:24px}
 
+/* Fit the three kick strengths and a follow-up on one line. */
+@media(max-width:420px) {
+  #steps .attack {width:6vw;height:6vw}
+  #steps .motion {width:3.5vw;height:3.5vw}
+  #steps .plus {width:2.8vw;margin:0 .35vw}
+}
 @media(max-width:370px) {
   #practice select {max-width:86px;text-overflow:ellipsis}
   #number {display:none}

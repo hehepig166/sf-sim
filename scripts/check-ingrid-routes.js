@@ -54,11 +54,7 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const read = file => JSON.parse(readFileSync(new URL('../data/'+file,import.meta.url)))
   for (const version of read('index.json').versions) {
     const data=characterData(read('ingrid/'+version+'.json'))
-    const ranged = [
-      {route:['214HP','6KKK'],crests:2},
-      {route:['214PP','2KKK','236MK'],crests:2}
-    ]
-    for (const {route,crests} of [...data.drills,...ranged]) {
+    for (const {route,crests} of data.drills) {
       try {
         const setup=crests ? {...data,policy:{...data.policy,initialCrests:crests}} : data
         const gap=crests ? 2*stage.edge : stage.spawn

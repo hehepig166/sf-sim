@@ -171,7 +171,7 @@ export class Session {
     this.recoverDrive()
     if (!this.last) return
     if (this.frame === this.last.contact && this.last.outcome === 'whiff') {
-      this.notice = {kind:'whiff'}
+      this.notice = this.last.missReason ?? {kind:'whiff'}
       if (this.route.length) this.result = {kind:'whiff'}
     }
     if (this.frame === this.finish+15) this.notice = null
@@ -258,7 +258,9 @@ export class Session {
           start = Math.max(frame,prev.end)
           transition = 'link'
         } else {
-          this.notice = {kind:'recovering',frames:prev.end-frame}
+          const link = prev.juggle?.follow.includes(id) && nextWindow(prev,moves,id,policy)
+          this.notice = link ? {kind:'early',frames:link.open-frame}
+            : {kind:'recovering',frames:prev.end-frame}
           return false
         }
       }
@@ -328,8 +330,17 @@ export class Session {
         if (gap<2) outcome = 'whiff'
       } else if (prev.knockdown && gap < 0 && transition!=='target' && transition!=='cancel') {
         if (!prev.juggle?.follow.includes(id) || arrival>=prev.juggle.land) {
-          this.notice = {kind:'down'}
-          return false
+          if (prev.move.beam && !prev.move.airborne && !prev.move.super && move.vanish) {
+            // The player has recovered. Execute the teleport even if the
+            // dummy will already be down by the time the attack arrives.
+            outcome = 'whiff'
+            this.notice = !prev.juggle ? {kind:id==='2KKK' ? 'beamDown' : 'beamCrests'}
+              : !prev.juggle.follow.includes(id) ? {kind:'beamForward'}
+              : {kind:'late',frames:arrival-prev.juggle.land+1}
+          } else {
+            this.notice = {kind:'down'}
+            return false
+          }
         }
       }
       if (gap >= 0 && !move.grab) {
@@ -338,6 +349,10 @@ export class Session {
       }
     }
     const action = strike(moves,id,start,frame,outcome,options)
+    if (outcome==='whiff' && move.vanish && prev?.knockdown) {
+      action.missReason = this.notice
+      action.defenderEnd = prev.defenderEnd
+    }
     this.spendDrive(move.driveCost ?? 0)
     if (move.super===1 && action.knockdown && action.events.length===3) {
       action.held = held

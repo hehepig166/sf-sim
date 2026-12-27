@@ -49,13 +49,16 @@ test('all published drills work through physical inputs on both sides and replay
     const results = [[3,1460],[3,1700],[5,1470],[5,1470],[2,1500],[2,1300],[2,1500],[2,1600],
       [3,1800],[2,1600],[2,1700],[5,1470],[5,1370],[6,2180],[4,2140],[5,2480],
       [3,1930],[4,2560],[5,2300],[4,2000],[4,3930],[4,4600],[4,3900],[5,2630],[2,1220]]
-    assert.equal(d.drills.length,date===dates[0]?24:25)
-    for (const [i,{route}] of d.drills.entries()) {
-      const s = new Session(d.moves,route,d.policy,'hit',d.movement)
+    if (date===dates[0]) results.pop()
+    results.push([4,2050],[7,3410])
+    assert.equal(d.drills.length,results.length)
+    for (const [i,{route,crests=0}] of d.drills.entries()) {
+      const policy = {...d.policy,initialCrests:crests}
+      const s = new Session(d.moves,route,policy,'hit',d.movement)
       s.playDemo()
       const [hits,damage] = results[i]
       assert.deepEqual(totals(s.actions,s.finish),{hits,damage},route.join(' '))
-      for (const dir of [-1,1]) assert.deepEqual(checkRoute(d,route,dir),{hits,damage},route.join(' '))
+      for (const dir of [-1,1]) assert.deepEqual(checkRoute({...d,policy},route,dir),{hits,damage},route.join(' '))
       for (const [index,a] of s.actions.entries()) for (const e of contacts(s.actions,index)) {
         if (e.linked) {
           assert.equal(e.damage,a.move.finisher)

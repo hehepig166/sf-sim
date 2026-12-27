@@ -1,6 +1,6 @@
 # Ingrid combo checks
 
-Select **Combo drills** and click the drill title. Each number below matches the menu. All routes start close with no crests, six Drive bars and normal hit. Directions are relative to facing. PP uses light + medium punch and KK uses light + medium kick for the check. Any two kicks work for OD Sun Rise. The tests tap the super buttons.
+Select **Combo drills** and click the drill title. Each number below matches the menu. All routes start close with six Drive bars and normal hit. The last two drills supply two crests. The other checks start with none. Directions are relative to facing. PP uses light + medium punch and KK uses light + medium kick for the check. Any two kicks work for OD Sun Rise. The tests tap the super buttons.
 
 ## Sources and checks
 
@@ -53,11 +53,13 @@ Shining Sun uses three windows at F11–15, F30–36 and F48–50. Its 400, 500 
 
 ## Two-crest follow-ups
 
-In free practice, select two starting crests and reset. [Newkyu’s guide](https://newkyu.blog.jp/archives/1086321959.html) describes these follow-ups. The route checker also runs them at opposite corners on both patches in both directions. The totals below are from the trainer.
+Select **Heavy beam into forward teleport** or **OD beam into hip drop** at the end of the drill menu. These are drills 26 and 27 in December, or 25 and 26 in October. Each starts with two crests. In free practice, select two starting crests and reset. [Newkyu’s guide](https://newkyu.blog.jp/archives/1086321959.html) describes these follow-ups. The route checker also runs them at opposite corners on both patches in both directions. The totals below are from the trainer.
 
 | Opening | Classic input | Hits | Damage |
 | --- | --- | ---: | ---: |
 | Heavy Sun Flare | 214HP → 6KKK | 4 | 2,050 |
 | OD Sun Flare | 214PP → 2KKK → 236MK | 7 | 3,410 |
 
-Press all three kicks as the beam recovers. In the second route the airborne hip strike bounces the opponent, allowing medium Sun Rise after landing. The trainer checks contact against an estimated arc and rejects follow-ups that arrive after the juggle ends. Grounded corner extensions remain unverified.
+After the beam hits, wait for **Link now** and press the direction with all three kicks. The trainer accepts forward teleport at F58–70 after heavy and down teleport at F62–78 after OD, measured from the beam input at F0. These windows include the four-tick input buffer and use [estimated landing times](ingrid-system.md#practice-model-and-limits). On a grounded starter, [Shoryu](https://shoryu.site/character/ingrid) also lists one-crest OD as a three-hit beam with a forward teleport follow-up.
+
+Pressing early leaves the beam in recovery. If the player has recovered and the dummy has already landed by the first active frame, the teleport still comes out and misses. In the second route the airborne hip strike bounces the opponent, allowing medium Sun Rise after landing. The trainer checks contact against an estimated arc and rejects follow-ups that arrive after the juggle ends. Grounded corner extensions remain unverified.

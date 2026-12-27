@@ -22,7 +22,9 @@ node scripts/trace.js 3 2026-12-17 --character=ingrid --boxes
 
 Open **Training settings** (⚙) and select **Language / 语言 → 简体中文** to switch to Simplified Chinese. English is the default. Changing the language keeps your current practice session and saves your preference in this browser.
 
-Choose a character from the **P1** name or open [Ingrid practice](http://127.0.0.1:4173/?character=ingrid) directly. Ryu has eight combo drills. Ingrid has [25 checked drills](docs/ingrid-routes.md) on the December snapshot and 24 on October. Select the drill title to jump directly to a route. Changing character, starting crests or data version resets the current attempt.
+Choose a character from the **P1** name or open [Ingrid practice](http://127.0.0.1:4173/?character=ingrid) directly. Ryu has eight combo drills. Ingrid has [27 checked drills](docs/ingrid-routes.md) on the December snapshot and 26 on October. Select the drill title to jump directly to a route. Changing character, starting crests or data version resets the current attempt.
+
+Ingrid’s [heavy beam into forward teleport](http://127.0.0.1:4173/?character=ingrid&drill=beam-forward) and [OD beam into hip drop](http://127.0.0.1:4173/?character=ingrid&drill=beam-down) drills supply two crests on reset. Press the direction and three kicks together when **Link now** appears. **Y** is the shortcut for all three kicks. Returning to Free practice restores your chosen starting crest count.
 
 Free practice opens on the stage. Use **WASD** or the arrows to walk, crouch and jump. Double-tap left or right to dash. **U I O** are the three punches and **J K L** are the kicks, light to heavy. **R** resets position and Drive. Press **H** for input history, **F** for the frame meter and **P** for the touch pad. The app remembers those three display choices locally.
 
@@ -59,7 +61,7 @@ Ryu has 30 input variants. Both characters have two selectable snapshots. The [D
 | Path | Responsibility | Status |
 | --- | --- | --- |
 | [src/engine](src/engine/) | Clock, movement, command recognition, action and stun timing, contact, scaling and drill grading | Headless tests |
-| [src/characters.js](src/characters.js) and [src/drills.js](src/drills.js) | Character configuration, routes and input allowances | 16 drills |
+| [src/characters.js](src/characters.js) and [src/drills.js](src/drills.js) | Character configuration, routes and input allowances | 35 drills on the December snapshot |
 | [src/motion](src/motion/) | Procedural poses and limb interpolation | Two original move sets and shared locomotion |
 | [src/ui](src/ui/) and [src/main.js](src/main.js) | Canvas, controls, command symbols and live frame meter | Browser client |
 | [data](data/) | Version index, normalized snapshots and reviewed corrections | Two versions |

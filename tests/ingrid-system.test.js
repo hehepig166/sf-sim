@@ -340,14 +340,76 @@ test('two-crest Flare juggles stay airborne on contact and reject grounded or la
     s.press('214HP')
     tick(s,s.last.end)
     s.press('2KKK')
-    assert.equal(s.notice.kind,'down')
+    assert.equal(s.last.id,'2KKK')
+    assert.equal(s.last.outcome,'whiff')
+    assert.equal(s.notice.kind,'beamForward')
+    s.reset()
+    s.press('214HP')
     tick(s,s.last.juggle.land-data.moves['6KKK'].startup+1-s.frame)
     s.press('6KKK')
-    assert.equal(s.notice.kind,'down')
+    assert.equal(s.last.id,'6KKK')
+    assert.equal(s.last.outcome,'whiff')
+    assert.deepEqual(s.notice,{kind:'late',frames:1})
     const down=practice('hit',{},data)
     down.press('2KKK')
     tick(down,down.last.end)
     down.press('236MK')
     assert.equal(down.notice.kind,'down')
+  }
+})
+
+test('Sun Flare links accept both boundaries and distinguish early from late teleports',()=>{
+  for (const data of versions) for (const [id,crests,follow,open,close] of [
+    ['214HP',2,'6KKK',58,70],['214PP',1,'6KKK',58,70],['214PP',2,'2KKK',62,78]
+  ]) {
+    for (const frame of [open-1,open,close,close+1]) {
+      const s=practice('hit',{initialCrests:crests},data)
+      s.press(id)
+      const beam=s.last
+      tick(s,frame)
+      s.press(follow)
+      if (frame<open) {
+        assert.deepEqual(s.notice,{kind:'early',frames:1})
+        assert.equal(s.last,beam)
+        s.tick()
+        s.press(follow)
+      }
+      const warp=s.last
+      assert.equal(warp.id,follow)
+      assert.equal(warp.start,Math.max(beam.end,frame))
+      assert.equal(warp.transition,'link')
+      tick(s,warp.contact-s.frame)
+      if (frame>close) {
+        assert.equal(warp.outcome,'whiff')
+        assert.deepEqual(s.notice,{kind:'late',frames:1})
+        assert.equal(defenderPhase(beam,s.frame),'knockdown')
+      } else {
+        assert.equal(s.notice,null)
+        assert.equal(warp.outcome,'hit')
+        assert.ok(s.body.foeLift>0)
+        assert.equal(totals(s.actions,s.frame).hits,beam.events.length+1)
+      }
+    }
+  }
+})
+
+test('unpowered beam attempts still teleport and show the reason on a miss',()=>{
+  for (const [id,n,follow,reason] of [
+    ['214HP',0,'6KKK','beamCrests'],['214HP',1,'6KKK','beamCrests'],
+    ['214PP',0,'2KKK','beamDown'],['214PP',1,'2KKK','beamForward']
+  ]) {
+    const s=practice('hit',{initialCrests:n})
+    s.body.x=-160
+    s.body.foe=160
+    s.press(id)
+    assert.equal(s.last.outcome,'hit')
+    tick(s,s.last.end)
+    s.press(follow)
+    assert.equal(s.last.id,follow)
+    assert.equal(s.last.outcome,'whiff')
+    tick(s,s.last.contact-s.frame)
+    assert.equal(s.body.gap,stage.body)
+    assert.equal(s.notice.kind,reason)
+    assert.equal(totals(s.actions,s.frame).hits,0)
   }
 })
