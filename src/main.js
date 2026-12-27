@@ -292,6 +292,7 @@ function step() {
 
 function openDialog(title, content, wide = false) {
   controls.clear()
+  inputs.clear()
   dialog.classList.toggle('wide',wide)
   $('dialogtitle').textContent = t(title)
   $('content').innerHTML = content
@@ -451,6 +452,7 @@ function connect() {
       if (panel) $('toggle-'+panel).click()
     },
     onBlur() {
+      inputs.clear()
       if (!session.demo && session.locked) setPause(true)
       render()
     }

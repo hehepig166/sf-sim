@@ -28,7 +28,7 @@ Ingrid’s [heavy beam into forward teleport](http://127.0.0.1:4173/?character=i
 
 Free practice opens on the stage. Use **WASD** or the arrows to walk, crouch and jump. Double-tap left or right to dash. **U I O** are the three punches and **J K L** are the kicks, light to heavy. **R** resets position and Drive. Press **H** for input history, **F** for the frame meter and **P** for the touch pad. The app remembers those three display choices locally.
 
-At close range, **G** or **U + J** throws with either fighter. For a back throw, tap **A + G** facing right or **D + G** facing left. On the touch pad, hold the direction away from the dummy and tap the paired light icons. On a standard gamepad, use back and **X + A** together. Holding back too long before the throw can walk you out of range.
+At close range, **G** or **U + J** throws with either fighter. For a back throw, tap **A + G** facing right or **D + G** facing left. You can also press back with **U + J**. The two light buttons can arrive in either order, up to two ticks apart, even if you release the first before pressing the second. On the touch pad, hold the direction away from the dummy and tap the paired light icons. On a standard gamepad, use back and **X + A** together. Holding back too long before the throw can walk you out of range.
 
 For the first Ryu combo, select **Combo drills → Low kick cancel**. At the starting distance, hold **S** and tap **K**. As the kick connects, add **D**, release **S** and tap **O**. A successful early cancel skips 21 ticks of the original attack and scores 1,060 damage in the model. Press **Demo** to see the timing. Pause with **Space**, step with **.**, or drag the frame meter.
 

@@ -7,6 +7,7 @@ export function setLanguage(value) {
 const zh = {
   'Dummy jabs during defense':'防守练习时木桩出轻拳',
   'The dummy jabs on frame 10 against a parry or Sun Veil, and on frames 10 and 22 against Drive Impact.':'格挡或日光帷幕时，木桩在第 10 帧出轻拳。斗气迸放时，木桩在第 10 和 22 帧出轻拳。',
+  'Back throw · Lights {}f apart · Back + G':'后投 · 轻拳轻脚相隔 {} 帧 · 后 + G',
   'Sun Shot still active':'太阳弹仍在场上','Held':'蓄力',
   'Counter triggered':'触发反击',Parried:'格挡成功','Armor · {}/2':'霸体 · {}/2',
   throwing:'投技中',captured:'被投',crumple:'崩溃',evade:'闪避',parry:'格挡',
@@ -169,6 +170,7 @@ const messages = {
   early:'{}f early',late:'{}f late',beamCrests:'Need 2 crests for heavy or 1 for OD',
   beamForward:'Use forward teleport after a 3-hit beam',beamDown:'Down teleport needs OD with 2 crests',
   airWindow:'Solar Burst · Neutral or forward jump, F{}',
+  backThrowLate:'Back throw · Lights {}f apart · Back + G',
   shotActive:'Sun Shot still active',
   driveLow:'Need {} Drive bars',vanishDirection:'Hold forward, down or back',
   driveEmpty:'Drive empty · Reset to refill', noCancel:'No Drive cancel here',

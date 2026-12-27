@@ -28,7 +28,7 @@ function practice(data,facing,opening='hit') {
     inputs.update(held)
     inputs.press(s,reader,held.at(-1),s.body.time)
   }
-  return {s,direction,press}
+  return {s,direction,press,release:()=>inputs.update([]),clear:()=>inputs.clear()}
 }
 
 test('shortcuts and either order of the light buttons throw backward on either side',()=>{
@@ -52,6 +52,70 @@ test('shortcuts and either order of the light buttons throw backward on either s
       assert.equal(s.body.facing,-side)
       assert.ok((s.body.x-s.body.foe)*side>=stage.body)
     }
+  }
+})
+
+test('rolled light presses keep the first tick and back anywhere in the pair',()=>{
+  for (const data of roster) for (const side of [-1,1]) for (const delay of [0,1,2]) {
+    for (const [first,second] of [['LP','LK'],['LK','LP']]) {
+      for (const backAt of ['first','between','second','neither']) {
+        const {s,direction,press,release} = practice(data,side)
+        if (backAt==='first') direction(4)
+        press(first)
+        assert.equal(s.last.id,'5'+first)
+        release()
+        if (backAt==='between') direction(1)
+        direction(5)
+        wait(s,delay)
+        if (backAt==='second') direction(4)
+        press(second)
+        release()
+        direction(5)
+        const back = backAt!=='neither'
+        assert.equal(s.last.id,back?'4LPLK':'LPLK')
+        assert.equal(s.actions.length,1)
+        assert.equal(s.frame,delay)
+        assert.equal(s.last.contact,4)
+        wait(s,s.last.end-s.frame)
+        assert.equal(s.body.facing,back?-side:side)
+        assert.deepEqual(totals(s.actions,s.frame),{hits:1,damage:1200})
+      }
+    }
+  }
+})
+
+test('a release cannot pair a stale light with a late button or form an OD move',()=>{
+  for (const data of roster) {
+    const {s,direction,press,release} = practice(data,1)
+    direction(4)
+    press('LP')
+    release()
+    wait(s,3)
+    press('LK')
+    assert.equal(s.last.id,'5LP')
+    assert.deepEqual(totals(s.actions,s.frame),{hits:1,damage:s.moves['5LP'].damage})
+    assert.deepEqual(s.notice,{kind:'backThrowLate',frames:3})
+    if (data.character!=='Ingrid') continue
+    const alt = practice(data,1)
+    for (const dir of [2,3,6]) alt.direction(dir)
+    alt.press('LP')
+    alt.release()
+    alt.s.tick()
+    alt.press('MP')
+    assert.equal(alt.s.last.id,'236LP')
+    assert.equal(alt.s.drive,6)
+  }
+})
+
+test('clearing input on focus loss prevents a throw from combining across the break',()=>{
+  for (const data of roster) {
+    const {s,direction,press,clear}=practice(data,1)
+    direction(4)
+    press('LK')
+    clear()
+    s.tick()
+    press('LP')
+    assert.equal(s.last.id,'5LK')
   }
 })
 
