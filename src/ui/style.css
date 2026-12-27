@@ -202,7 +202,10 @@ h2 {font-size:19px;letter-spacing:-.5px}
 .padbody {justify-content:center;gap:18px;padding-bottom:14px;user-select:none;-webkit-user-select:none}
 #directions button {height:35px}
 #directions button:nth-child(5) {grid-column:3}
-#rush {height:48px;width:46px}
+.pad-pairs {display:grid;gap:7px;width:46px}
+.pad-pairs button {height:51px;display:flex;align-items:center;justify-content:center}
+#throw {gap:0}
+#throw .attack {width:46%;height:auto}
 .rush {--phase:#25997e}
 
 @container (height < 580px) {
@@ -291,7 +294,7 @@ h2 {font-size:19px;letter-spacing:-.5px}
   #directions button {height:40px}
   #directions {flex:1.1}
   .padbody small {display:none}
-  #rush {width:38px}
+  .pad-pairs {width:38px}
   .legend-buttons {font-size:11px;flex-wrap:wrap}
   #content {padding:6px 15px 18px}
 }
@@ -306,7 +309,7 @@ h2 {font-size:19px;letter-spacing:-.5px}
   #directions {max-width:125px}
   #attacks {max-width:152px}
   .padbody small {display:none}
-  #rush {margin-left:auto}
+  .pad-pairs {margin-left:auto}
   #history {top:50px;bottom:130px}
 }
 

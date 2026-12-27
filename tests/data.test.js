@@ -30,9 +30,11 @@ test('each published version contains the full first-phase subset and traceable 
       assert.equal(move.active === null, !!move.projectile, id);
       assert.equal(move.hit === null, Number.isInteger(move.knockdown), id);
       assert.equal(move.specialCancel, Number.isInteger(move.confirm), id);
-      assert([move.startup, move.recovery, move.hitstop, move.damage].every(n => Number.isInteger(n) && n > 0), id);
+      assert([move.startup, move.recovery, move.damage].every(n => Number.isInteger(n) && n > 0), id);
+      if (move.grab) assert.equal(move.hitstop, 0);
+      else assert(Number.isInteger(move.hitstop) && move.hitstop > 0, id);
     }
-    assert.equal(Object.keys(data.moves).length, 30);
+    assert.equal(Object.keys(data.moves).length, 32);
     assert.equal(Object.values(data.moves).filter(m => m.airborne).length, 6);
   }
 });

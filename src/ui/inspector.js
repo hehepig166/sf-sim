@@ -7,7 +7,7 @@ import { withCrests } from '../engine/crests.js'
 import { drawFighter, samplePose } from '../motion/index.js'
 import { drawBeam, outline, grabbedDummy, defenseColor } from './stage.js'
 import { icon } from './icons.js'
-import { language, t } from './i18n.js'
+import { language, moveLabel, t } from './i18n.js'
 import { notation } from './notation.js'
 
 const categories = {all:'All moves',play:'In practice',normal:'Normals',command:'Command normals',
@@ -191,7 +191,7 @@ function facts(row,model) {
     : model?.move.veil ? (cn ? '绿色为反击窗口。可在设置中启用木桩轻拳。' : 'Green counter window · Enable dummy jabs in Settings')
     : model?.move.parry ? (cn ? '绿色为格挡窗口。' : 'Green parry window')
     : cn ? '蓝色为受击框，红色为攻击框，灰色为碰撞框。' : 'Blue hurtboxes · Red attacks · Gray body'
-  return `<strong>${t(row.name)}</strong><div class="source-line">${row.id} · ${badge}</div>
+  return `<strong>${moveLabel(row)}</strong><div class="source-line">${row.id} · ${badge}</div>
     <dl>${fields.join('')}</dl>
     ${model ? `<div class="source-line">${t('Estimated boxes')} · ${tip}</div>` : ''}
     ${row.id==='214MP' ? `<p>${cn?'无纹章时，重太阳耀斑与中太阳耀斑相同。':'With zero crests, heavy Sun Flare matches medium.'}</p>` : ''}`
@@ -277,7 +277,9 @@ export function bindInspector(data) {
     const query = $('find-move').value.trim().toLowerCase().replaceAll(' ','')
     const mode = $('move-category').value
     const visible = rows.filter(({row,model}) => {
-      const terms = [row.id,row.name,t(row.name),row.id.replace(/^8/,'9')]
+      const terms = [row.id,row.name,moveLabel(row),row.id.replace(/^8/,'9')]
+      if (row.id==='4LPLK') terms.push('back throw','后投','反向投','背投')
+      if (row.id==='LPLK') terms.push('forward throw','前投')
       if (row.id==='214MP') terms.push('214HP')
       return (mode==='all' || (mode==='play' ? model : mode===row.category)) &&
         terms.some(term=>term.toLowerCase().replaceAll(' ','').includes(query))
@@ -285,7 +287,7 @@ export function bindInspector(data) {
     $('matches').textContent = visible.length ? visible.length+' / '+rows.length : t('No matching moves')
     table.innerHTML = visible.map(({row,i,model})=>`<tr>
       <td><div class="move-cmd">${command(row)}</div></td>
-      <td><button data-row="${i}">${model ? icon('play') : ''}${t(row.name)}</button></td>
+      <td><button data-row="${i}">${model ? icon('play') : ''}${moveLabel(row)}</button></td>
       ${Object.keys(columns).map(key=>'<td>'+format(key,row[key])+'</td>').join('')}</tr>`).join('')
     $('move-rows').scrollTop = 0
     choose(visible[0])

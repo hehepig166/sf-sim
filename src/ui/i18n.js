@@ -33,6 +33,8 @@ const zh = {
   'Luminous Uppercut':'辉光上勾拳', 'Sun Bright':'日光闪耀', 'Halo Flight':'光环飞跃',
   'Glowing Touch 1':'闪光触击 · 第一击','Glowing Touch 2':'闪光触击 · 第二击',
   'Luminous Uppercut 1':'辉光上勾拳 · 第一击','Luminous Uppercut 2':'辉光上勾拳 · 第二击',
+  Throw:'投技','Forward throw':'前投','Back throw':'后投',
+  'Shoulder Throw':'背负投','Somersault Throw':'巴投',
   'Satellite Leap':'卫星跳跃','Strange Knuckle':'奇异拳','Gravity Drop':'重力坠击',
   'Drive Impact: Twinkle Kick':'斗气迸放 · 闪耀踢','Drive Reversal: Odd Flight':'斗气反击 · 奇异飞行',
   'Drive Parry':'斗气格挡', Taunt:'挑衅', 'Sun Veil':'日光帷幕','OD Sun Veil':'OD 日光帷幕',
@@ -125,6 +127,12 @@ zh['Light Tatsumaki'] = '轻龙卷旋风脚'
 export function t(english, value) {
   const text = language === 'zh-CN' && Object.hasOwn(zh,english) ? zh[english] : english
   return value === undefined ? text : text.replace('{}', () => value)
+}
+
+export function moveLabel(move) {
+  const name = t(move.name)
+  if (!move.grab && move.category!=='throw') return name
+  return t(move.backThrow || move.id==='4LPLK' ? 'Back throw' : 'Forward throw')+' · '+name
 }
 
 // Save the original strings once. Only update marked text and accessibility

@@ -1,4 +1,5 @@
-import { positionThrow, vanishShift } from './ingrid-actions.js'
+import { positionThrow } from './throws.js'
+import { vanishShift } from './ingrid-actions.js'
 import { lastImpact } from './contact.js'
 import { shotBox } from './sun-shot.js'
 import { collision, hurtboxes, overlaps } from './geometry.js'
@@ -90,9 +91,11 @@ export function stepWorld(body,actions,frame,locked) {
   const actor = actions.findLast(a => a.start <= frame)
   const state = phase(actor,frame)
   const push = pushAt(body,impact,frame)
+  // A buffered action can start on the release tick. Finish the capture
+  // first, so its new facing also applies to the first walk or jump.
+  positionThrow(body,impact?.action,frame)
   body.step({locked,frozen:state==='hitstop',push,
     rush:state==='rush' ? frame-actor.rush.moveAt : null})
-  positionThrow(body,actor,frame)
   if (actor?.launch===frame) {
     // Enter the ordinary air input path on the first actionable tick.
     body.takeoff(0)
@@ -109,11 +112,18 @@ export function stepWorld(body,actions,frame,locked) {
   }
 }
 
+function beforeStart(body,actions,frame,start) {
+  const future = body.copy()
+  for (let f=frame+1;f<start;f++) stepWorld(future,actions,f,true)
+  const previous = actions.at(-1)
+  if (start>frame && previous?.end===start) positionThrow(future,previous,start)
+  return future
+}
+
 // Resolve the release position after pending recoil, then let the projectile
 // move independently of the hands, even after the attacker recovers.
 export function projectShot(body,actions,frame,start,id,move) {
-  const future = body.copy()
-  for (let f=frame+1;f<start;f++) stepWorld(future,actions,f,true)
+  const future = beforeStart(body,actions,frame,start)
   for (let t=1;t<=move.startup;t++) {
     const f = start+t-1
     if (f>frame) future.step({locked:true,push:pushAt(future,lastImpact(actions,f),f)})
@@ -132,8 +142,7 @@ export function projectShot(body,actions,frame,start,id,move) {
 // deterministic. Project the locked ticks on a copy, including pending recoil,
 // then probe each active window once. Live playback follows the same steps.
 export function project(body,actions,frame,start,id,move) {
-  const future = body.copy()
-  for (let f=frame+1;f<start;f++) stepWorld(future,actions,f,true)
+  const future = beforeStart(body,actions,frame,start)
   const landing = move.airborne ? future.toLand-Number(start>frame) : Infinity
   const end = Math.min(landing,move.startup+move.active-1)
   const contacts = []

@@ -2,9 +2,9 @@ import { direction } from '../engine/input.js'
 import { language, t } from './i18n.js'
 import { attackIcon, attackName, directionIcon, directionName } from './notation.js'
 
-const keys = { KeyW:8, ArrowUp:8, ShiftLeft:'DR', ShiftRight:'DR', KeyA:4, ArrowLeft:4, KeyS:2, ArrowDown:2, KeyD:6, ArrowRight:6,
+const keys = { KeyG:'LPLK', KeyW:8, ArrowUp:8, ShiftLeft:'DR', ShiftRight:'DR', KeyA:4, ArrowLeft:4, KeyS:2, ArrowDown:2, KeyD:6, ArrowRight:6,
   KeyU:'LP',KeyI:'MP',KeyO:'HP',KeyJ:'LK',KeyK:'MK',KeyL:'HK' }
-const shortcuts = {KeyG:'LPLK',KeyT:'HPHK',KeyY:'KKK'}
+const shortcuts = {KeyT:'HPHK',KeyY:'KKK'}
 const pairs = {DR:['MP','MK'],LPLK:['LP','LK'],HPHK:['HP','HK'],KKK:['LK','MK','HK']}
 const attack = id => typeof id === 'string'
 const shortcut = id => Object.keys(keys).find(code => keys[code] === id)?.slice(-1) ?? ''
@@ -41,14 +41,16 @@ export function bindInputs({ hasSystemMoves, onDirection, onAttack, onState, onC
     apply()
   }
 
-  const rush = document.getElementById('rush')
-  buttons.set('DR',rush)
-  rush.onpointerdown = e => {
-    rush.setPointerCapture(e.pointerId)
-    press(e.pointerId,'DR',e.timeStamp)
+  for (const [id,name] of [['DR','rush'],['LPLK','throw']]) {
+    const button = document.getElementById(name)
+    buttons.set(id,button)
+    button.onpointerdown = e => {
+      button.setPointerCapture(e.pointerId)
+      press(e.pointerId,id,e.timeStamp)
+    }
+    button.onlostpointercapture = e => release(e.pointerId,e.timeStamp)
+    button.onclick = e => { if (!e.detail) { press('assist',id); release('assist') } }
   }
-  rush.onlostpointercapture = e => release(e.pointerId,e.timeStamp)
-  rush.onclick = e => { if (!e.detail) { press('assist','DR'); release('assist') } }
   for (const id of [7,8,9,4,6,1,2,3,'LP','MP','HP','LK','MK','HK']) {
     const button = document.createElement('button')
     buttons.set(id,button)
@@ -70,6 +72,12 @@ export function bindInputs({ hasSystemMoves, onDirection, onAttack, onState, onC
   function refreshLabels() {
     for (const [id,button] of buttons) {
       if (id === 'DR') continue
+      if (id === 'LPLK') {
+        button.title = t('Throw')+' (G)'
+        button.setAttribute('aria-label',t('Throw'))
+        button.innerHTML = attackIcon('LP')+attackIcon('LK')
+        continue
+      }
       const direction = directionName[id]
       const label = language === 'en'
         ? attack(id) ? id : direction[0].toUpperCase()+direction.slice(1)

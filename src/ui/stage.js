@@ -1,7 +1,7 @@
 import { FPS } from '../engine/clock.js'
 import { stage } from '../engine/movement.js'
 import { dummyJab, defenseAt } from '../engine/defense.js'
-import { throwPose } from '../engine/ingrid-actions.js'
+import { throwPose } from '../engine/throws.js'
 import { shotBox } from '../engine/sun-shot.js'
 import { lastImpact } from '../engine/contact.js'
 import { attackFrame, hurtboxes, movingHurtboxes, pushbox, overlaps } from '../engine/geometry.js'

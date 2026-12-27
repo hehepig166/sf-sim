@@ -1,6 +1,6 @@
 # Where the numbers come from
 
-Each snapshot covers 30 Classic inputs for Ryu. These include twelve standing and crouching normals, five command normals, six jumping attacks and seven specials. Grounded advantage assumes a standing target and the first active frame of each strike. Aerial advantage varies by height. The measurements establish a reference for practice, with known gaps listed below.
+Each snapshot covers 32 Classic inputs for Ryu. These include twelve standing and crouching normals, five command normals, six jumping attacks, seven specials and two throws. Grounded advantage assumes a standing target and the first active frame of each strike. Aerial advantage varies by height. The measurements establish a reference for practice, with known gaps listed below.
 
 ## Which sources to use
 
@@ -8,7 +8,7 @@ Each snapshot covers 30 Classic inputs for Ryu. These include twelve standing an
 | --- | --- | --- |
 | [Capcom frame table](https://www.streetfighter.com/6/character/ryu/frame) and [December balance adjustment](https://www.streetfighter.com/6/buckler/en/battle_change/20261217) | First place to verify future changes against the in-game training meter | The official pages were inaccessible during this review. We used the following community references. |
 | [FAT by D4RKONION and contributors](https://github.com/D4RKONION/FAT), [pinned JSON](https://github.com/D4RKONION/FAT/blob/a8101eb02d079971ef7e194ac299b6b1bfcfe7c2/src/js/constants/framedata/SF6FrameData.json) | Machine-readable timing, advantages, hitstop, cancel flags, confirm windows and damage | Its October 22 commit date identifies the dataset. File updates can lag game patches. The browser loads only local normalized measurements. |
-| [December 17 patch archive](https://dood.gg/en/street-fighter-6/patch-notes/) and [current move list](https://dood.gg/en/street-fighter-6/ryu/frames/) | Compare the 30 rows and review patch deltas, including recovery changes that apply only on block | The pages can change. The reviewed numeric changes are checked into [patches.json](../data/ryu/patches.json). |
+| [December 17 patch archive](https://dood.gg/en/street-fighter-6/patch-notes/) and [current move list](https://dood.gg/en/street-fighter-6/ryu/frames/) | Compare the 32 rows and review patch deltas, including recovery changes that apply only on block | The pages can change. The reviewed numeric changes are checked into [patches.json](../data/ryu/patches.json). |
 | [Shoryu frame table](https://shoryu.site/character/ryu) | Investigate first-active-frame exceptions, hitstop, and knockdowns | Some community sources may share research. An in-game recording would provide independent evidence. |
 
 No upstream code, artwork, prose or animations are bundled. FAT's [repository notes](https://github.com/D4RKONION/FAT#frame-data--general-data-corrections) describe the correction process and the distinction between spreadsheet edits and JSON releases.
@@ -40,6 +40,8 @@ The [FAT movement table](https://fat.fullmeter.com/framedata/SF6/Ryu) supplies t
 | Jump distance | 1.90 | 1.52 |
 
 Neutral, forward and back jumps all list four frames of preparation, 38 airborne frames and three frames of landing. These numbers constrain the duration and displacement. They cannot establish an exact position on every tick, the shape of the arc or when a jump attack will intersect the target.
+
+[Shoulder Throw and Somersault Throw](https://dood.gg/en/street-fighter-6/ryu/frames/) have 5-frame startup, three active frames, 23 recovery frames on a miss, 1,200 base damage and 2,040 punish damage. The pinned FAT rows supply 0.8 range and +17 and +11 knockdown advantage respectively. The [shared throw model](../src/engine/throws.js) uses estimated capture times and no separate hitstop. Throw escapes and wake-up rolls remain outside this model.
 
 `range` is an estimate for a simple spacing model. The importer takes the single published reach, the explicitly marked first-frame value for 623P, or the smaller endpoint of a reach interval, such as 1.728 for 6HP. The smaller endpoint is a conservative first-contact proxy. It may differ from actual first-frame reach. Use the same stage units as movement, with uncertainty about origin, target hurtbox, direction of travel and contact height. A projectile has `range = null`. All three 236P rows specify the thrower's duration. They do not model projectile lifetime.
 

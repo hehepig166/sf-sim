@@ -172,6 +172,29 @@ function uppercut(pose, t, ready) {
   ])
 }
 
+// Ryu pulls from a wide stance, then turns a shoulder or drops under the
+// target and extends one foot. Misses share the reach and retract empty.
+const grasp = target([28,-107],32,[148,-168],[122,-134],[72,-9],[-72,-9],12)
+const shoulder = [
+  [.36,target([12,-86],-14,[54,-181],[15,-156],[52,-9],[-65,-9],-11)],
+  [.52,target([45,-97],46,[140,-182],[153,-139],[75,-9],[-56,-16,.45],-15)],
+  [.68,target([51,-78],47,[171,-91],[142,-69],[78,-9],[-35,-29,.74],-8)]
+]
+const roll = [
+  [.34,target([2,-53],-43,[59,-130],[26,-111],[89,-36,.4],[-63,-9])],
+  [.46,target([-21,-40],-59,[1,-129],[-46,-139],[8,-162,-.8],[41,-16,.42])],
+  [.61,target([-55,-58],-43,[-129,-145],[-147,-110],[-119,-158,-.7],[18,-9],-10)],
+  [.81,target([-29,-72],-23,[-111,-156],[-87,-115],[41,-9],[-82,-9],-15)]
+]
+
+function ryuThrow(ready,t,move,tick) {
+  if (!move?.throwConnected || tick<move.startup) {
+    return sequence(t,[[0,ready],[.4,grasp],[.6,grasp],[.8,cushion],[1,ready]])
+  }
+  const elapsed = (tick-move.startup)/move.throwDuration
+  return sequence(elapsed,[[0,grasp],[.2,cushion],...(move.backThrow ? roll : shoulder),[1,ready]])
+}
+
 function motion(pose, t, ready, direction) {
   if (pose === 'walk') return walk(t, direction)
   if (pose === 'takeoff') return sequence(t, [[0,ready], [.48,compressed], [1,lifted]])
@@ -246,7 +269,8 @@ export function samplePose({ pose = 'idle', time = 0, progress = 0, crouch = fal
   if (isIngrid && pose === 'walk') p = walk(progress, heading, true)
   else if (isIngrid && !['hit','block','knockdown'].includes(pose)) {
     p = ingrid.sample(pose, progress, guard, heading, {move,moveTick,inAir,followUp})
-  } else p = motion(pose, progress, inAir ? airborne(heading) : guard, heading)
+  } else if (pose.endsWith('LPLK')) p = ryuThrow(guard,progress,move,moveTick)
+  else p = motion(pose, progress, inAir ? airborne(heading) : guard, heading)
   // Only present during landing recovery. Catch the trailing leg first,
   // keeping some of the attack silhouette until the hips absorb the impact.
   if (inAir && landingProgress != null) {

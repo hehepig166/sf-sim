@@ -1,4 +1,5 @@
 import { actionTick, activeIndex, progressAt } from './track.js'
+import { throwDuration as captureTime } from './throws.js'
 import { targetFor } from './targets.js'
 import { withCrests } from './crests.js'
 
@@ -13,7 +14,9 @@ export function strike(moves, id, start, press = start, outcome = 'hit', options
   const crumple = !!move.impact && (outcome==='punish' ||
     (!!move.absorbed?.length && ['hit','counter'].includes(outcome)))
   if (move.grab && outcome!=='whiff') {
-    move = {...move,throwConnected:true,active:1,recovery:move.throwDuration,
+    // The imported total covers a miss. Connected poses have a separate clock.
+    const throwDuration = move.throwDuration ?? captureTime(move.backThrow)
+    move = {...move,throwConnected:true,throwDuration,active:1,recovery:throwDuration,
       damage:outcome==='punish' ? move.punishDamage : move.damage}
   }
   const whiff = outcome === 'whiff', guard = outcome === 'block' || outcome === 'burnout'
@@ -106,6 +109,7 @@ export function nextWindow(prev, moves, id, policy) {
   const target = targetFor(prev,id,moves,policy)
   if (target) return target.window
   if (prev.move.charge) return null
+  if (moves[id].grab) return null
   const next = { ...moves[id], special:id.length > 3 }
   const juggle = prev.juggle?.follow.includes(id)
   const deadline = (juggle ? prev.juggle.land : prev.defenderEnd) - next.startup

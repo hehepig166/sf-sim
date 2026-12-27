@@ -6,7 +6,8 @@ import { collision } from './geometry.js'
 import { targetFor } from './targets.js'
 import { stepWorld, project, projectShot } from './spatial.js'
 import { charge, crestBalance, extendCharge, extendSun, withCrests } from './crests.js'
-import { Movement, flight } from './movement.js'
+import { Movement, flight, relative } from './movement.js'
+import { chordTicks } from './buttons.js'
 
 // The drill observes combat. It has no veto over movement, attacks or cancels.
 // Passing movement rates enables spatial play. Tests can run stationary
@@ -117,6 +118,14 @@ export class Session {
   direction(dir) {
     if (!this.body || this.demo) return
     if (this.body.set(dir,this.locked)) this.rush()
+    // Back can arrive on either side of the light-button chord. Both throws
+    // share startup and reach. Keep the original press and collision result.
+    const a = this.last
+    if (a?.id==='LPLK' && this.moves['4LPLK'] && this.frame-a.press<=chordTicks &&
+        this.frame<a.contact && [1,4].includes(relative(dir,this.body.facing))) {
+      const contacts = [{index:0,tick:a.contact-a.start+1,side:a.events[0].side}]
+      Object.assign(a,strike(this.moves,'4LPLK',a.start,a.press,a.outcome,{contacts}))
+    }
   }
 
   rush() {

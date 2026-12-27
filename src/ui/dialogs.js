@@ -1,7 +1,7 @@
 import { notation, attackIcon } from './notation.js'
 import { inspectorMarkup } from './inspector.js'
 import { icon } from './icons.js'
-import { language, t } from './i18n.js'
+import { language, moveLabel, t } from './i18n.js'
 
 export const signed = value => value == null ? t('KD') : value > 0 ? '+' + value : String(value)
 
@@ -13,8 +13,8 @@ export function moveTable(data) {
     const active = m.hits?.map(hit => hit.active).join(' + ') ?? m.active ?? '—'
     const stop = m.hits?.map(hit => hit.hitstop).join(' + ') ?? m.hitstop
     const land = cn ? '落地 '+m.landingRecovery : m.landingRecovery+' land'
-    const values = [notation(id),t(m.name),m.startup,active,m.airborne ? land : m.recovery,
-      advantage('hit'),advantage('block'),stop,
+    const values = [notation(id),moveLabel(m),m.startup,active,m.airborne ? land : m.recovery,
+      m.grab ? t('KD')+' +'+m.knockdown : advantage('hit'),m.grab ? '—' : advantage('block'),stop,
       m.specialCancel ? m.confirm : '—',m.damage]
     return '<tr>'+values.map(v => '<td>'+v+'</td>').join('')+'</tr>'
   })
@@ -35,8 +35,10 @@ export function moveTable(data) {
 }
 
 export function help(character) {
-  const system = character==='Ingrid' ? `<div class="ingrid-buttons">${[
-    ['5LPLK','G','Throw · hold back to switch sides','投技 · 按住后方向换边'],
+  const system = `<div class="ingrid-buttons">${[
+    ['5LPLK','G','Forward throw','前投'],
+    ['4LPLK','← + G','Back throw · reverse after switching sides','后投 · 换边后按相反方向'],
+    ...(character==='Ingrid' ? [
     ['5HPHK','T','Drive Impact','斗气迸放'],
     ['5MPMK','I + K','Drive Parry · hold both','斗气格挡 · 同时按住'],
     ['6KKK','Y','Vanishing Sun · forward, down or back','瞬移 · 前、下或后方向'],
@@ -46,7 +48,8 @@ export function help(character) {
     ['236236K','K','Shining Sun · hold a kick for 30 or 60 frames','耀日 · 按住脚 30 或 60 帧'],
     ['236236P','I','Cosmic Ray · any punch','宇宙射线 · 任意拳'],
     ['214PP','U + I','OD Sun Flare · any two punches','OD 太阳耀斑 · 任意双拳']
-  ].map(([id,key,en,zh])=>'<div>'+notation(id)+'<kbd>'+key+'</kbd><span>'+(language==='zh-CN'?zh:en)+'</span></div>').join('')}</div>` : ''
+    ] : [])
+  ].map(([id,key,en,zh])=>'<div>'+notation(id)+'<kbd>'+key+'</kbd><span>'+(language==='zh-CN'?zh:en)+'</span></div>').join('')}</div>`
   const legend = `<div class="legend-buttons">${['L','M','H'].map((weight,n) =>
     '<div>'+attackIcon(weight+'P')+attackIcon(weight+'K')+t(['Light','Medium','Heavy'][n])+'</div>').join('')}</div>`
   if (language === 'zh-CN') return `

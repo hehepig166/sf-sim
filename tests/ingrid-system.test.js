@@ -10,7 +10,7 @@ import { defenseAt, dummyJab } from '../src/engine/defense.js'
 import { attackFrame, collision, movingHurtboxes, overlaps } from '../src/engine/geometry.js'
 import { stage, reach } from '../src/engine/movement.js'
 import { phase, defenderPhase } from '../src/engine/timing.js'
-import { throwPose } from '../src/engine/ingrid-actions.js'
+import { throwPose } from '../src/engine/throws.js'
 import { inspectFrame } from '../src/ui/inspector.js'
 
 const dates = ['2026-10-22','2026-12-17']

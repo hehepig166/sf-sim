@@ -28,6 +28,8 @@ Ingrid’s [heavy beam into forward teleport](http://127.0.0.1:4173/?character=i
 
 Free practice opens on the stage. Use **WASD** or the arrows to walk, crouch and jump. Double-tap left or right to dash. **U I O** are the three punches and **J K L** are the kicks, light to heavy. **R** resets position and Drive. Press **H** for input history, **F** for the frame meter and **P** for the touch pad. The app remembers those three display choices locally.
 
+At close range, **G** or **U + J** throws with either fighter. For a back throw, tap **A + G** facing right or **D + G** facing left. On the touch pad, hold the direction away from the dummy and tap the paired light icons. On a standard gamepad, use back and **X + A** together. Holding back too long before the throw can walk you out of range.
+
 For the first Ryu combo, select **Combo drills → Low kick cancel**. At the starting distance, hold **S** and tap **K**. As the kick connects, add **D**, release **S** and tap **O**. A successful early cancel skips 21 ticks of the original attack and scores 1,060 damage in the model. Press **Demo** to see the timing. Pause with **Space**, step with **.**, or drag the frame meter.
 
 - **Inputs** shows the newest changes first. The number is the hold duration in simulation ticks. The circle means neutral.
@@ -42,7 +44,7 @@ Blue, yellow and red mean light, medium and heavy. Follow arrows in sequence and
 ## Practicing with Ingrid
 
 - Open **Move list → In practice** to browse 59 modeled entries. Select a move to see its first active frame, then play, step or scrub its timeline. Blue marks hurtboxes, red marks attacks and gray marks the body. **All moves** also includes 14 data-only entries. Search by input, English name or the displayed Chinese name.
-- Press **U + J** or **G** to throw. Hold back for a side switch. **O + L** or **T** uses Drive Impact. **I + K** holds Drive Parry outside a Drive Rush cancel. **Y** with forward, down or back is a shortcut for all three kicks.
+- **O + L** or **T** uses Drive Impact. **I + K** holds Drive Parry outside a Drive Rush cancel. **Y** with forward, down or back is a shortcut for all three kicks.
 - Turn on **Training settings → Dummy jabs during defense** in free practice. Try **↓ ↓ + kick** for Sun Veil, two kicks for OD, or hold **I + K** for parry. The dummy aims at frame 10, with a second jab at frame 22 against Drive Impact.
 - **Move list → Throws** shows both fighters. Use **Show whiff** to inspect the missed grab. Reference links open the corresponding gallery entries. See [system timings and uncertainties](docs/ingrid-system.md).
 - To try a charge facing right, roll **↓ ↙ ← + light punch** (214LP). Tap for one crest or hold for up to four. Heavy Sun Flare (214HP) spends up to two. Use two punches for OD Sun Flare or OD Solar Burst in the air. Set **Training settings → Starting crests** to compare repeated attempts.
@@ -52,7 +54,7 @@ Blue, yellow and red mean light, medium and heavy. Follow arrows in sequence and
 
 ## Scope and evidence
 
-Ryu has 30 input variants. Both characters have two selectable snapshots. The [December 17 version](data/ryu/2026-12-17.json) combines a pinned [FAT](https://github.com/D4RKONION/FAT) baseline with reviewed [patch changes](https://dood.gg/en/street-fighter-6/patch-notes/). The [October version](data/ryu/2026-10-22.json) remains available in Settings. See [Ryu updates](docs/sources.md#update-or-roll-back) and [Ingrid updates](data/ingrid/README.md#verify-or-update).
+Ryu has 32 input variants. Both characters have two selectable snapshots. The [December 17 version](data/ryu/2026-12-17.json) combines a pinned [FAT](https://github.com/D4RKONION/FAT) baseline with reviewed [patch changes](https://dood.gg/en/street-fighter-6/patch-notes/). The [October version](data/ryu/2026-10-22.json) remains available in Settings. See [Ryu updates](docs/sources.md#update-or-roll-back) and [Ingrid updates](data/ingrid/README.md#verify-or-update).
 
 [Route notes](docs/routes.md) distinguish public examples from inferred combinations. Walking speeds and movement durations come from the snapshots. [Collision notes](docs/collision.md) explain the original per-tick boxes, jab spacing and uppercut timing. Reach, jump contact, pushback, projectile travel, cancel edges and some Drive timings are estimates. Exact controller latency and in-game parity require matching recordings. Some OD attacks, supers, Denjin, full Drive and juggle rules and several specials remain outside playable practice. See [validation and remaining work](docs/README.md).
 

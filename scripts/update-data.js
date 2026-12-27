@@ -11,6 +11,7 @@ const commands = [
   '6MP', '6HP', '6HK', '4HP', '4HK',
   '8LP', '8MP', '8HP', '8LK', '8MK', '8HK',
   '236LP', '236MP', '236HP', '623LP', '623MP', '623HP', '214LK',
+  'LPLK', '4LPLK',
 ];
 const unique = {
   '6MP': 'Collarbone Breaker', '6HP': 'Solar Plexus Strike', '6HK': 'Whirlwind Kick',
@@ -114,6 +115,20 @@ function uppercut(row, landing) {
 export function normalize(row, jumpLanding = 3) {
   const { numCmd: id, xx = [] } = row;
   assert(commands.includes(id), `Unsupported move ${id}`);
+  if (id.endsWith('LPLK')) {
+    const { moveName: name, startup, active, recovery, total, range } = row;
+    assert.equal(row.moveType, 'throw');
+    assert.equal(row.atkLvl, 'T');
+    assert.equal(startup - 1 + active + recovery, total, id);
+    assert([startup, active, recovery, total, range].every(v => Number.isFinite(v) && v > 0), id);
+    assert(row.hitstop == null && row.onBlock == null && !xx.length, id);
+    const [damage, punishDamage] = capture(row.dmg, /^(\d+)\((\d+)\)$/, id);
+    const [knockdown] = capture(row.onHit, /^KD \+(\d+)$/, id);
+    assert.equal(row.onPC, 'HKD +' + knockdown, id);
+    return { name, startup, active, recovery, total, range, damage, punishDamage, knockdown,
+      grab: true, backThrow: id === '4LPLK', hit: null, block: null, hitstop: 0,
+      specialCancel: false, confirm: null, starterPenalty: 0 };
+  }
   const projectile = id.startsWith('236');
   const airborne = id.startsWith('8');
   assert.equal(!!row.airmove, airborne, `${id} airborne`);

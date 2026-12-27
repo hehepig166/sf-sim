@@ -13,7 +13,7 @@ import { nextWindow, cancelWindow } from './engine/timing.js'
 import { makeMeter } from './ui/meter.js'
 import { bindInputs } from './ui/controls.js'
 import { moveTable, settings, help } from './ui/dialogs.js'
-import { t, language, setLanguage, noticeText, pageTranslator } from './ui/i18n.js'
+import { t, moveLabel, language, setLanguage, noticeText, pageTranslator } from './ui/i18n.js'
 
 const languageKey = 'sf-sim.language'
 try { setLanguage(localStorage.getItem(languageKey)) } catch {}
@@ -120,7 +120,7 @@ function demoInputs() {
     if ((historyFrame<0 || t>historyFrame) && t<=session.frame) meter.push(d,buttons,t)
   }
   for (const {id,press} of session.actions) {
-    const directions = [...id.match(/^\d+/)[0]].map(Number)
+    const directions = [...(id.match(/^\d+/)?.[0] ?? '5')].map(Number)
     const keys = id.match(/[LMH]?[PK]/g)
     const buttons = keys.map((key,i)=>key.length===2 ? key : 'LMH'[i]+key)
     directions.slice(0,-1).forEach((d,n) => record(d,[],press-2*(directions.length-1-n)))
@@ -175,7 +175,7 @@ function render() {
     : attacker !== 'idle' ? attacker : position.crouch ? 'Crouch' : position.pose === 'idle' ? 'Ready' : position.pose
   write('status',t(status))
   $('status').classList.toggle('playing',status !== 'Ready')
-  write('lastmove',live && frame < session.finish ? t(live.move.name) : '')
+  write('lastmove',live && frame < session.finish ? moveLabel(live.move) : '')
   write('feedback',feedback())
   $('feedback').classList.toggle('good',result?.kind === 'success')
   const a = actions.findLast(a => a.press <= frame)

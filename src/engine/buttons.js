@@ -1,11 +1,11 @@
 // Resolve simultaneous buttons without making a single attack wait for its
 // partner. During the first two ticks no ordinary attack has made contact.
-const chordTicks = 2
+export const chordTicks = 2
 const back = dir => dir===4 || dir===1
 
-function combined(keys,dir,reader,tick) {
+function combined(keys,dir,reader,tick,firstDir) {
   const both = strength => keys.includes(strength+'P') && keys.includes(strength+'K')
-  if (both('L')) return back(dir) ? '4LPLK' : 'LPLK'
+  if (both('L')) return back(dir) || back(firstDir) ? '4LPLK' : 'LPLK'
   if (both('H')) return 'HPHK'
   if (both('M')) return 'MPMK'
   if (keys.filter(k=>k.endsWith('K')).length===3 && [2,4,6].includes(dir)) return dir+'KKK'
@@ -43,8 +43,10 @@ export class Buttons {
       } else s.press(id,id==='214LP'||id==='MPMK'||id==='236236K',strength)
     }
     if (button==='DR') return attack(button)
-    if (!ingrid) {
+    const throwInput = s.moves.LPLK && ['LP','LK','LPLK'].includes(button)
+    if (!ingrid && !throwInput) {
       if ((button==='MP' && this.down.includes('MK')) || (button==='MK' && this.down.includes('MP'))) return attack('DR')
+      this.first = null
       return attack(reader.press(button,tick))
     }
     if (button==='LPLK' || button==='HPHK' || button==='KKK') {
@@ -60,7 +62,7 @@ export class Buttons {
       const keys = prior.keys.concat(button)
       const used = reader.used
       reader.used = prior.used
-      const chord = combined(keys,dir,reader,tick)
+      const chord = combined(keys,dir,reader,tick,prior.dir)
       if (chord) {
         // An OD kick pair can still turn into KKK before the chord closes.
         const pending = chord==='236KK' || chord==='22KK'
@@ -82,7 +84,7 @@ export class Buttons {
         return
       }
     }
-    this.first = {keys:[button],reader,tick,used:reader.used,state:checkpoint(s)}
+    this.first = {keys:[button],reader,tick,dir,used:reader.used,state:checkpoint(s)}
     attack(reader.press(button,tick))
   }
 }

@@ -24,6 +24,8 @@ These numbers describe different intervals. The [trainer settings](../src/drills
 
 The current reader is press-only and supports the grounded quarter circles and uppercuts used in the drills. It distinguishes [Ryu's directional normals](https://shoryu.site/character/ryu) on forward medium punch, forward heavy punch or kick and back heavy punch or kick. A missed motion ending on forward heavy punch produces a directional heavy punch. Supers, general chord priority, directional charge and negative edge remain research topics.
 
+For both fighters, hold away from the opponent and press light punch and light kick together for a back throw. The G shortcut and paired touch button send the same two light buttons. The two-tick tolerance is a trainer setting. Back or down-back on either button edge selects a back throw. A back direction that arrives within two ticks of the first button can still change a forward throw into a back throw without restarting its startup. After that the choice is locked. A miss leaves both sides unchanged.
+
 The movement controller accepts all eight directions. A direction tap between simulation ticks can still move the player or start a jump. A second horizontal tap after neutral within ten ticks initiates a dash. During a cancelable normal, double forward requests a Drive Rush cancel. Both medium buttons together or Shift request the same cancel at neutral or forward. Exact dash and chord tolerances need measurement. The input column shows physical directions. After a side switch the reader clears motion history, mirrors commands and leaves physical history intact.
 
 ## Light attacks and charge
