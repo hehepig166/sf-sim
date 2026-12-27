@@ -28,6 +28,10 @@ function checkpoint(s) {
 export class Buttons {
   update(down) {
     this.down = down
+    if (this.shot && !this.shot.holdButtons.every(key=>down.includes(key))) {
+      this.shot.held = false
+      this.shot = null
+    }
     if (this.first?.keys.some(key=>!down.includes(key))) this.first = null
   }
 
@@ -40,7 +44,11 @@ export class Buttons {
       if (id==='DR' || (id==='MPMK' && (!ingrid || cancel))) {
         if (![5,6].includes(dir)) s.notice = {kind:'release'}
         else s.press('DR')
-      } else s.press(id,id==='214LP'||id==='MPMK'||id==='236236K',strength)
+      } else {
+        const shot = s.moves[id]?.sunShot
+        s.press(id,shot || id==='214LP'||id==='MPMK'||id==='236236K',strength)
+        if (shot && s.last?.holdButtons) this.shot = s.last
+      }
     }
     if (button==='DR') return attack(button)
     const throwInput = s.moves.LPLK && ['LP','LK','LPLK'].includes(button)

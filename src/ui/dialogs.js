@@ -43,7 +43,8 @@ export function help(character) {
     ['5MPMK','I + K','Drive Parry · hold both','斗气格挡 · 同时按住'],
     ['6KKK','Y','Vanishing Sun · forward, down or back','瞬移 · 前、下或后方向'],
     ['22K','J','Sun Veil · any kick, two for OD','日光帷幕 · 任意脚，双脚为 OD'],
-    ['236PP','U + I','OD Sun Shot · LP+MP low, LP+HP mid, MP+HP high','OD 太阳弹 · 轻中慢速，轻重快速，中重斜上'],
+    ['236P','U / I / O','Sun Shot · hold light or medium 17f, heavy 15f','太阳弹 · 轻中拳按住 17 帧，重拳 15 帧'],
+    ['236PP','U + I','OD Sun Shot · LP+MP short, LP+HP long, MP+HP high','OD 太阳弹 · 轻中近停，轻重远停，中重斜上'],
     ['236KK','J + K','OD Sun Rise · any two kicks','OD 日升踢 · 任意双脚'],
     ['236236K','K','Shining Sun · hold a kick for 30 or 60 frames','耀日 · 按住脚 30 或 60 帧'],
     ['236236P','I','Cosmic Ray · any punch','宇宙射线 · 任意拳'],
@@ -99,6 +100,11 @@ export function settings(index, data) {
     </select></label>
     ${data.character==='Ingrid' ? '<label>'+t('Starting crests')+'<select id="initial-crests">'+[0,1,2,3,4].map(n=>'<option>'+n+'</option>').join('')+'</select></label>':''}
     ${data.character==='Ingrid' ? '<label>'+t('Dummy jabs during defense')+'<input type="checkbox" id="dummy-jab"></label>':''}
+    <label>${cn?'自由练习间距':'Free practice distance'}<select id="reset-gap">
+      <option value="0">${cn?'近距离':'Close'}</option>
+      <option value="410">${cn?'中距离':'Mid-range'}</option>
+      <option value="750">${cn?'远距离':'Far'}</option>
+    </select></label>
     <label>${cn?'斗气恢复':'Drive recovery'}<select id="drive-mode">
       <option value="refill">${cn?'连段结束自动补满':'Refill after combo'}</option>
       <option value="gradual">${cn?'自动恢复':'Gradual recovery'}</option>

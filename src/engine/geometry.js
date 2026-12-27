@@ -59,7 +59,7 @@ export function attackFrame(body,id,move,t,progress=progressAt(move,t)) {
   const attacks = []
   if (move.passive) return {actor,attacks,index:-1}
   if (move.sunShot) {
-    const shot = shotBox(body,move.shotId ?? id,t-move.startup)
+    const shot = shotBox(body,id,t-move.startup,move)
     if (shot) attacks.push(shot)
     return {actor,attacks,index:shot ? 0 : -1}
   }

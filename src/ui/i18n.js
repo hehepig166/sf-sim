@@ -7,6 +7,7 @@ export function setLanguage(value) {
 const zh = {
   'Dummy jabs during defense':'防守练习时木桩出轻拳',
   'The dummy jabs on frame 10 against a parry or Sun Veil, and on frames 10 and 22 against Drive Impact.':'格挡或日光帷幕时，木桩在第 10 帧出轻拳。斗气迸放时，木桩在第 10 和 22 帧出轻拳。',
+  'Sun Shot still active':'太阳弹仍在场上','Held':'蓄力',
   'Counter triggered':'触发反击',Parried:'格挡成功','Armor · {}/2':'霸体 · {}/2',
   throwing:'投技中',captured:'被投',crumple:'崩溃',evade:'闪避',parry:'格挡',
   'Need {} Drive bars':'需要 {} 格斗气', 'Hold forward, down or back':'请按住前、下或后方向键',
@@ -131,6 +132,10 @@ export function t(english, value) {
 
 export function moveLabel(move) {
   const name = t(move.name)
+  if (move.sunShot) {
+    const variant = move.shotId ? ' · '+t({L:'Light',M:'Medium',H:'Heavy'}[move.shotId[3]]) : ''
+    return name+variant+(move.heldShot ? ' · '+t('Held') : '')
+  }
   if (!move.grab && move.category!=='throw') return name
   return t(move.backThrow || move.id==='4LPLK' ? 'Back throw' : 'Forward throw')+' · '+name
 }
@@ -162,6 +167,7 @@ const messages = {
   early:'{}f early',late:'{}f late',beamCrests:'Need 2 crests for heavy or 1 for OD',
   beamForward:'Use forward teleport after a 3-hit beam',beamDown:'Down teleport needs OD with 2 crests',
   airWindow:'Solar Burst · Neutral or forward jump, F{}',
+  shotActive:'Sun Shot still active',
   driveLow:'Need {} Drive bars',vanishDirection:'Hold forward, down or back',
   driveEmpty:'Drive empty · Reset to refill', noCancel:'No Drive cancel here',
   release:'Drive cancel · Release down or back', whiff:'Whiff · Out of range',

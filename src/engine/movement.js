@@ -1,5 +1,5 @@
-// Original training coordinates. Widths, pushback and projectile speeds are
-// adjustable approximations. Only locomotion rates come from the move snapshot.
+// Original training coordinates. Widths, pushback and Ryu's projectile
+// speeds are estimates. Locomotion and Sun Shot speeds come from snapshots.
 const unit = 112
 // Four major floor squares per side. Camera framing is independent of the walls.
 export const stage = { unit, body:148, edge:8*unit, spawn:164, dashGap:10 }
@@ -27,8 +27,9 @@ export class Movement {
     this.rates = rates
     this.character = rates.character
     this.dir = 5
-    this.x = -stage.spawn/2
-    this.foe = stage.spawn/2
+    const spawn = rates.spawn ?? stage.spawn
+    this.x = -spawn/2
+    this.foe = spawn/2
     this.y = 0
     this.facing = 1
     this.time = 0

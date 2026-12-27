@@ -31,7 +31,7 @@ const draw = makeStage($('fighters'),() => { repaint = true })
 for (const item of document.querySelectorAll('[data-icon]')) item.outerHTML = icon(item.dataset.icon)
 
 let index, data, session, reader, controls, drills, policy
-let initialCrests = 0, dummyJab = false, disposeInspector
+let initialCrests = 0, resetGap, dummyJab = false, disposeInspector
 const driveKey = 'sf-sim.driveMode'
 let driveMode = 'refill'
 try {
@@ -82,7 +82,8 @@ function setup() {
   const drill = drills[choice]
   lastStats = null
   const crests = free ? initialCrests : drill.crests ?? initialCrests
-  session = new Session(data.moves, free ? [] : drill.route, {...policy,initialCrests:crests,driveMode,jab:free && data.character==='Ingrid' && dummyJab}, $('condition').value, data.movement)
+  const movement = free && resetGap ? {...data.movement,spawn:resetGap} : data.movement
+  session = new Session(data.moves, free ? [] : drill.route, {...policy,initialCrests:crests,driveMode,jab:free && data.character==='Ingrid' && dummyJab}, $('condition').value, movement)
   $('crests').hidden = data.character!=='Ingrid'
   $('guided').setAttribute('aria-pressed', !free)
   $('free').setAttribute('aria-pressed', free)
@@ -333,6 +334,13 @@ function options() {
       dialog.close()
     }
   }
+  $('reset-gap').value = String(resetGap ?? 0)
+  $('reset-gap').disabled = !free
+  $('reset-gap').onchange = e => {
+    resetGap = Number(e.target.value)
+    setup()
+    dialog.close()
+  }
   $('drive-mode').value = driveMode
   $('drive-mode').onchange = e => {
     driveMode = session.driveMode = e.target.value
@@ -415,7 +423,7 @@ function connect() {
       inputs.update(buttons)
       const hold = session.last?.move.parry ? ['MP','MK'] : ['LP']
       const holding = session.last?.sunLevels ? buttons.some(b=>b.endsWith('K')) : hold.every(b=>buttons.includes(b))
-      if (session.last?.held && !holding) session.last.held = false
+      if (session.last?.held && !session.last.holdButtons && !holding) session.last.held = false
       if (session.demo && buttons.length) reset()
       if (!session.demo) {
         meter.push(value,buttons,tick)

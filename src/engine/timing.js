@@ -55,7 +55,12 @@ export function strike(moves, id, start, press = start, outcome = 'hit', options
   const first = events[0], final = events.at(-1)
   const delay = contacts.at(-1).tick-windows[contacts.at(-1).index].startup
   const recovery = move.airborne ? start+landing+freeze : release+(move.active ?? 1)+freeze
-  const conditional = guard ? move.blockRecovery : whiff ? move.whiffRecovery : undefined
+  // A later descending hit can still occur after the high shot's recovery
+  // check. Charge bypasses the unheld high version's extra two ticks.
+  const highShot = move.sunShot && (move.shotId ?? id)==='236HP'
+  const missedCheck = highShot && !move.heldShot && (whiff || first.frame-start >= (move.shotId ? 34 : 39))
+  const conditional = highShot ? (missedCheck ? move.whiffRecovery : undefined)
+    : guard ? move.blockRecovery : whiff ? move.whiffRecovery : undefined
   const end = recovery + (conditional ?? move.recovery ?? move.landingRecovery)
   const partial = !whiff && contacts.at(-1).index < windows.length-1
   const knockdown = !crumple && !whiff && !guard && !!move.knockdown && !partial
@@ -63,9 +68,11 @@ export function strike(moves, id, start, press = start, outcome = 'hit', options
   const advantage = whiff ? null
     : crumple ? 21
     : useStun ? (final.until ?? final.frame+final.stop+1)-end
-    : knockdown ? move.knockdown
+    : knockdown ? move.knockdown+(move.sunShot ? delay : 0)
     : (guard ? move.block : move.hit)+bonus+delay
-  const defenderEnd = whiff ? 0 : end+advantage
+  // Travel delays the defender's clock. Extra caster recovery cannot delay wake-up.
+  const adjusted = missedCheck && !whiff ? advantage-(move.whiffRecovery-move.recovery) : advantage
+  const defenderEnd = whiff ? 0 : end+adjusted
   final.until = defenderEnd
   const launch = knockdown && move.airRelease ? start+move.airRelease-1+freeze : null
   if (launch) move = {...move,launched:true}
@@ -75,7 +82,7 @@ export function strike(moves, id, start, press = start, outcome = 'hit', options
   const juggle = knockdown && arc ? {...arc,land:defenderEnd-32} : null
   return {
     id, move, press, start, release, events, contact:first.frame, outcome, guard, juggle, caught,
-    stop:first.stop, knockdown, crumple, advantage, defenderEnd, recovery, end:launch ?? end, launch,
+    stop:first.stop, knockdown, crumple, advantage:adjusted, defenderEnd, recovery, end:launch ?? end, launch,
     resume:first.frame+1+(move.projectile ? 0 : first.stop)
   }
 }

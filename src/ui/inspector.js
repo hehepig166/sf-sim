@@ -2,10 +2,11 @@ import { FrameClock } from '../engine/clock.js'
 import { vanishShift } from '../engine/ingrid-actions.js'
 import { attackFrame, movingHurtboxes, pushbox } from '../engine/geometry.js'
 import { stage } from '../engine/movement.js'
+import { shotLifetime } from '../engine/sun-shot.js'
 import { riseOffset, activeIndex } from '../engine/track.js'
 import { withCrests } from '../engine/crests.js'
 import { drawFighter, samplePose } from '../motion/index.js'
-import { drawBeam, outline, grabbedDummy, defenseColor } from './stage.js'
+import { drawBeam, drawShot, outline, grabbedDummy, defenseColor } from './stage.js'
 import { icon } from './icons.js'
 import { language, moveLabel, t } from './i18n.js'
 import { notation } from './notation.js'
@@ -45,8 +46,9 @@ export function modelFor(data,row) {
 // Inspect a single action without contact or freeze. Air normals use the
 // descending part of a neutral jump as a fixed example.
 export function inspectFrame({id,move},tick,movement) {
-  const duration = move.throwConnected ? move.startup+move.throwDuration : move.total ?? move.startup+move.active+5
   const root = {character:movement.character,x:0,y:0,facing:1,heading:0}
+  const duration = move.sunShot ? move.startup+shotLifetime(root,id,move)-1
+    : move.throwConnected ? move.startup+move.throwDuration : move.total ?? move.startup+move.active+5
   // Use a stationary target for both attacking teleports.
   const targetGap = 380
   if (move.vanish && tick>move.invulnerable[1]) root.x = vanishShift(move,targetGap)
@@ -76,6 +78,10 @@ export function inspectFrame({id,move},tick,movement) {
 }
 
 function previewPhase(move,tick) {
+  if (move.sunShot) {
+    const recover = move.heldShot ? move.recovery : move.whiffRecovery ?? move.recovery
+    if (tick>move.startup+recover) return 'ready'
+  }
   if (move.veil && tick>=move.veil[0] && tick<=move.veil[1]) return 'parry'
   if (move.throwConnected && tick>move.startup) return 'throwing'
   if (move.passive && tick>=move.startup && tick<move.startup+move.active) return move.parry ? 'parry' : 'evade'
@@ -90,10 +96,10 @@ function paint(canvas,sample) {
   const moving = sample.dummy || actor.move.riseFrames || actor.move.groundRush || actor.move.sunShot || actor.move.vanish || actor.move.impact
   // Fit the entire longest grounded cast at one scale across all strengths.
   const beamWidth = actor.move.airborne ? 730 : 1240
-  const scale = Math.min(width/(actor.move.beam ? beamWidth : moving ? 650 : 490),height/(actor.move.airborne ? 565 : moving ? 465 : 342))
+  const scale = Math.min(width/(actor.move.sunShot ? 1180 : actor.move.beam ? beamWidth : moving ? 650 : 490),height/(actor.move.airborne ? 565 : moving ? 465 : 342))
   const floor = height*.94
   ctx.clearRect(0,0,width,height)
-  const origin = actor.move.beam ? (actor.move.airborne ? .20 : .13) : actor.move.passive && actor.move.vanish ? .68 : actor.move.vanish ? .20
+  const origin = actor.move.sunShot ? .16 : actor.move.beam ? (actor.move.airborne ? .20 : .13) : actor.move.passive && actor.move.vanish ? .68 : actor.move.vanish ? .20
     : sample.dummy && actor.move.backThrow ? .60 : moving ? .26 : .36
   ctx.setTransform(scale,0,0,scale,width*origin,floor)
   ctx.fillStyle='#d2d3cf'
@@ -101,6 +107,7 @@ function paint(canvas,sample) {
   drawBeam(ctx,attacks)
   if (sample.dummy) drawFighter(ctx,{...sample.dummy,color:'#c43d22'})
   drawFighter(ctx,{...actor,time:0,color:'#222320'})
+  if (actor.move.sunShot && attacks.length) drawShot(ctx,attacks[0],actor.move)
   if (!actor.hidden) outline(ctx,body,'#717480')
   for (const b of vulnerable) outline(ctx,b,defenseColor(actor))
   for (const b of attacks) outline(ctx,b,b.grab ? '#8a48bc' : '#d51e42')
@@ -177,6 +184,14 @@ function facts(row,model) {
     entries.total = cn ? '挥空总帧' : 'Whiff total'
     entries.recovery = cn ? '挥空收招' : 'Whiff rec.'
   }
+  const shot = model?.move.sunShot && model.move
+  if (shot) {
+    const high = (shot.shotId ?? row.id)==='236HP'
+    const extra = high && !shot.heldShot
+    row = {...row,startup:shot.startup,total:extra ? shot.total+' ('+(shot.total+2)+')' : shot.total,
+      active:extra ? 59 : null,recovery:extra ? shot.recovery+' ('+shot.whiffRecovery+')' : shot.recovery,
+      hit:shot.knockdown ? 'KD +'+shot.knockdown : shot.hit,block:shot.block}
+  }
   const beam = model?.move.beam
   if (beam) {
     const length = beam.full ? (cn ? '全屏' : 'Full screen')
@@ -186,12 +201,13 @@ function facts(row,model) {
   }
   const fields = Object.entries(entries).map(([k,label])=>`<div><dt>${t(label)}</dt><dd>${format(k,row[k])}</dd></div>`)
   const badge = model ? t('In practice') : t('Data only')
-  const tip = model?.move.grab ? (cn ? '紫色为投判定。命中动作时长为估算值。' : 'Purple grab · Estimated throw duration')
+  const tip = model?.move.sunShot ? (cn ? '时间轴包含出招后的飞行时间。' : 'Timeline includes flight after recovery')
+    : model?.move.grab ? (cn ? '紫色为投判定。命中动作时长为估算值。' : 'Purple grab · Estimated throw duration')
     : model?.move.impact ? (cn ? '金色为霸体（第 1–27 帧）。' : 'Gold armor · Frames 1–27')
     : model?.move.veil ? (cn ? '绿色为反击窗口。可在设置中启用木桩轻拳。' : 'Green counter window · Enable dummy jabs in Settings')
     : model?.move.parry ? (cn ? '绿色为格挡窗口。' : 'Green parry window')
     : cn ? '蓝色为受击框，红色为攻击框，灰色为碰撞框。' : 'Blue hurtboxes · Red attacks · Gray body'
-  return `<strong>${moveLabel(row)}</strong><div class="source-line">${row.id} · ${badge}</div>
+  return `<strong>${moveLabel(shot || row)}</strong><div class="source-line">${row.id} · ${badge}</div>
     <dl>${fields.join('')}</dl>
     ${model ? `<div class="source-line">${t('Estimated boxes')} · ${tip}</div>` : ''}
     ${row.id==='214MP' ? `<p>${cn?'无纹章时，重太阳耀斑与中太阳耀斑相同。':'With zero crests, heavy Sun Flare matches medium.'}</p>` : ''}`
@@ -230,7 +246,12 @@ export function bindInspector(data) {
     $('move-strip').style.setProperty('--at',100*(n-.5)/sample.duration+'%')
     paint($('move-preview'),sample)
   }
-  function choose(entry,connect=true) {
+  function choose(entry,connect=true,strength='L',heldShot=false) {
+    if (entry?.model?.move.sunShot) {
+      const base = entry.model.move
+      const move = {...(base.shots?.[strength] ?? base),heldShot}
+      entry = {...entry,model:{...entry.model,move}}
+    }
     if (entry?.model?.move.grab && connect) {
       entry = {...entry,model:{...entry.model,move:{...entry.model.move,throwConnected:true,active:1}}}
     }
@@ -243,6 +264,25 @@ export function bindInspector(data) {
     $('model').hidden = !entry.model
     const detail = $('move-facts')
     detail.innerHTML = facts(entry.row,entry.model)+moreFacts(entry.row)
+    if (entry.model?.move.sunShot) {
+      const {id,move} = entry.model
+      const options = document.createElement('div')
+      options.className = 'shot-options'
+      const option = (text,pressed,select) => {
+        const button = document.createElement('button')
+        button.setAttribute('aria-pressed',pressed)
+        button.innerHTML = text
+        button.onclick = select
+        options.append(button)
+      }
+      if (id==='236PP') {
+        for (const [path,pair] of [['L','LPMP'],['M','LPHP'],['H','MPHP']]) {
+          option(notation(pair),strength===path,()=>choose(rows[entry.i],true,path,heldShot))
+        }
+      }
+      option(t('Held')+' '+t('{}f',move.startup),heldShot,()=>choose(rows[entry.i],true,strength,!heldShot))
+      detail.append(options)
+    }
     if (entry.model?.move.grab) {
       const toggle = document.createElement('button')
       toggle.id = 'throw-mode'
@@ -281,6 +321,7 @@ export function bindInspector(data) {
       if (row.id==='4LPLK') terms.push('back throw','后投','反向投','背投')
       if (row.id==='LPLK') terms.push('forward throw','前投')
       if (row.id==='214MP') terms.push('214HP')
+      if (row.id==='236PP') terms.push('236LPMP','236LPHP','236MPHP')
       return (mode==='all' || (mode==='play' ? model : mode===row.category)) &&
         terms.some(term=>term.toLowerCase().replaceAll(' ','').includes(query))
     })
@@ -290,7 +331,8 @@ export function bindInspector(data) {
       <td><button data-row="${i}">${model ? icon('play') : ''}${moveLabel(row)}</button></td>
       ${Object.keys(columns).map(key=>'<td>'+format(key,row[key])+'</td>').join('')}</tr>`).join('')
     $('move-rows').scrollTop = 0
-    choose(visible[0])
+    const pair = { '236lphp':'M', '236mphp':'H' }[query]
+    choose(visible[0],true,pair)
   }
   table.onclick = e => {
     const button = e.target.closest('tr')?.querySelector('button')

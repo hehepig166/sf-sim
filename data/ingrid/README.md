@@ -4,13 +4,14 @@ Both snapshots use the [October FAT revision](https://github.com/D4RKONION/FAT/b
 
 - `reference` contains 73 named inputs and variants. Conditional text such as `5(17)10` keeps the original frame notation. A missing value remains null or absent. A target row describes the follow-up and can also have a combined damage field. A reference row alone does not enable an action.
 - `moves` schedules 18 normals, four command normals, three Sun Shots, light and medium Sun Rise, and three nested target follow-ups. The trainer separately builds [crest-dependent attacks](../../src/engine/crests.js), [throws and system actions](../../src/engine/ingrid-actions.js) from the reference rows.
+- `shotSpeeds` on each regular projectile records launch, travel, held, OD and held OD speeds from the pinned notes. The importer checks hold duration against startup and stops for review if the notes change format. See [flight assumptions](../../docs/ingrid.md#checking-sun-shot).
 - `movement` holds world distances in the source units. Jump preparation, airtime, landing and dash durations count simulation ticks.
 
 ## Assumptions
 
 The [December patch](https://dood.gg/en/street-fighter-6/patch-notes/) and [move table](https://dood.gg/en/street-fighter-6/ingrid/frames/) establish two reviewed changes. Crouching medium kick now gives +2 on hit, which implies 24 ticks of hitstun. Level-one grounded Sun Flare has eight active ticks and 19 recovery ticks. These two rows alone were updated. Other fields, including punish and Drive-specific measurements, retain their October values pending verification.
 
-The importer uses the lower bound of variable reach as a first-contact estimate. For 5HK and medium Sun Rise it assigns the two endpoints to the two active windows. These choices need comparison at several distances. Standing heavy punch has one extra recovery tick on block and whiff. Forward heavy punch has a restricted Solar Burst cancel, so it cannot enter ordinary special cancels. For heavy Sun Shot the separate 59-frame projectile lifetime appears in the reference. The attacker's timeline uses the shorter thrower duration.
+The importer uses the lower bound of variable reach as a first-contact estimate. For 5HK and medium Sun Rise it assigns the two endpoints to the two active windows. These choices need comparison at several distances. Standing heavy punch has one extra recovery tick on block and whiff. Forward heavy punch has a restricted Solar Burst cancel, so it cannot enter ordinary special cancels. The 59 active frames in the heavy Sun Shot reference apply to the unheld projectile. The caster recovers independently.
 
 The target field `confirm` is the opener's window. `specialConfirm` measures a separate cancel opportunity on the follow-up. For Pretty Heel Kick the source reports 43–44 frames across both hits. Subtracting the modeled interval from the first contact to the second gives 16–17 frames. The model uses 16. For Luminous Uppercut it uses the listed 22-frame second-hit window. The primary knockdown value assumes a grounded target.
 

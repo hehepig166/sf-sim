@@ -166,6 +166,27 @@ function action(row,landing,opener) {
   return {...move,recovery,total,hit:kd ? null : row.onHit,block:row.onBlock}
 }
 
+// Keep measured speeds with the selected patch. The source publishes
+// these in notes rather than the table. Stop for review on format changes.
+function shotSpeeds(row,od) {
+  const pick = (move,pattern) => {
+    const match = move.extraInfo.map(line=>line.match(pattern)).filter(Boolean)
+    assert.equal(match.length,1,'Review projectile notes for '+move.numCmd)
+    return match[0].slice(1).map(Number)
+  }
+  const [start,travel] = pick(row,/Projectile speed: ([\d.]+) \(start\) \/ ([\d.]+) \(end\)/)
+  const [hold] = pick(row,/held (\d+)F during start-up/)
+  const [held,base] = pick(row,/\((0\.\d+) instead of (0\.\d+)\)/)
+  assert.equal(hold,row.startup)
+  assert.equal(base,travel)
+  const [odHeld,odTravel] = pick(od,/\((0\.\d+) instead of (0\.\d+)\)/)
+  const [horizontal] = pick(od,/Ending projectile speed increased to (0\.\d+) for LP\+MP and LP\+HP/)
+  assert.equal(odTravel,horizontal)
+  const speeds = {start,travel,held,od:row.numCmd==='236HP' ? travel : odTravel,odHeld}
+  assert(Object.values(speeds).every(n=>Number.isFinite(n) && n>0),'Invalid projectile speed')
+  return speeds
+}
+
 export function ingridSnapshot(bytes,version,commit) {
   const {moves:catalogue,stats} = JSON.parse(bytes).Ingrid
   const rows = Object.values(catalogue.normal)
@@ -187,6 +208,7 @@ export function ingridSnapshot(bytes,version,commit) {
   for (const id of [...normals,...commands,...specials]) {
     assert(byId.has(id),'Missing '+id)
     moves[id] = action(byId.get(id),movement.jumpLanding)
+    if (moves[id].projectile) moves[id].shotSpeeds = shotSpeeds(byId.get(id),byId.get('236PP'))
   }
   for (const id of branches) {
     const [base,next] = id.split(' > ')

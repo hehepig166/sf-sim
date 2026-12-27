@@ -24,12 +24,12 @@ function rise(row,heavy) {
 
 // Two punches choose the light, medium or high trajectory. Only the
 // high pair has the shorter startup and a longer recovery on a miss.
-function shot(row,shotId) {
+function shot(row,shotId,shotSpeeds) {
   const high = shotId==='236HP'
   const startup = high ? 15 : parseInt(row.startup)
   const total = high ? 42 : parseInt(row.total)
   return {
-    name:row.name,shotId,sunShot:true,projectile:true,driveCost:-row.driveGain/10000,
+    name:row.name,shotId,shotSpeeds,sunShot:true,projectile:true,driveCost:-row.driveGain/10000,
     startup,total,recovery:total-startup,whiffRecovery:high ? 29 : total-startup,
     active:null,range:null,starterPenalty:20,block:high ? 2 : 1,knockdown:high ? 53 : 52,
     hitstop:5,damage:parseInt(row.damage),
@@ -56,8 +56,8 @@ export function extendIngrid(moves,reference,version) {
     hits:[{startup:8,active:3,damage:300,hitstop:5,hitstun:10},
       {startup:13,active:4,damage:300,hitstop:9,hitstun:12}]
   }}}
-  const od = rows.get('236PP')
-  moves['236PP'] = {...shot(od,'236LP'),shots:{M:shot(od,'236MP'),H:shot(od,'236HP')}}
+  const odShot = id => shot(rows.get('236PP'),id,moves[id].shotSpeeds)
+  moves['236PP'] = {...odShot('236LP'),shots:{M:odShot('236MP'),H:odShot('236HP')}}
   moves['236HK'] = rise(rows.get('236HK'),true)
   moves['236KK'] = rise(rows.get('236KK'),false)
   for (const [id,distances] of Object.entries(spacing)) moves[id] = {...moves[id],spacing:distances}

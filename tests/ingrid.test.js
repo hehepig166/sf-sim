@@ -182,7 +182,7 @@ test('air casts use a forward or neutral jump and do not become ground attacks o
 
 test('unheld shots pause, move at different speeds and the heavy version descends or expires',()=>{
   const root = {x:0,facing:1}
-  const at = (id,f) => shotBox(root,id,f)
+  const at = (id,f) => shotBox(root,id,f,current.moves[id])
   assert.deepEqual(at('236LP',10),at('236LP',16))
   assert.ok(at('236LP',20).left<at('236MP',20).left)
   assert.ok(at('236HP',39).top<at('236HP',48).top)

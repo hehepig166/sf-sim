@@ -12,30 +12,40 @@ export function supports(outcome,id) {
 // removes any following contacts, even when previewing a completed exchange.
 export function contacts(actions, i) {
   const a = actions[i]
-  // A released Sun Shot keeps both contacts during a super cancel.
-  if (a.shotRoot && actions[i+1]?.move.super) return a.events
+  // A released projectile survives both recovery and subsequent inputs.
+  if (a.shotRoot) return a.events
   const cut = a.rush?.start ?? actions[i+1]?.start ?? Infinity
   return a.events.filter(e => e.frame < cut)
 }
 
 export function lastImpact(actions, frame) {
+  let latest
   for (let i=actions.length-1; i>=0; i--) {
-    if (actions[i].outcome === 'whiff') continue
+    if (actions[i].outcome==='whiff' || (latest && !actions[i].shotRoot)) continue
     const event = contacts(actions,i).findLast(e => e.frame<=frame)
-    if (event) return {action:actions[i],event}
+    if (event && (!latest || event.frame>latest.event.frame)) latest = {action:actions[i],event}
   }
+  return latest
 }
 
 export function totals(actions, frame) {
   let hits = 0, moves = 0, damage = 0, penalty = 0, rushed = false
-  for (const [i,a] of actions.entries()) {
-    if (a.start > frame) break
+  // Keep the original indices for cancel cutoffs. A projectile can land
+  // after a later attack has already missed or connected.
+  const overlapping = actions.some((a,i)=>a.shotRoot && a.contact>actions[i+1]?.start)
+  const when = a => a.move.charge || a.move.passive ? a.start : a.contact
+  const order = overlapping ? [...actions.entries()].sort(([,a],[,b])=>when(a)-when(b)) : actions.entries()
+  for (const [i,a] of order) {
+    if (a.start > frame) continue
     if (a.move.charge || a.move.passive) {
       hits = moves = damage = 0
       rushed = false
       continue
     }
-    if (a.contact > frame) break
+    if (a.contact > frame) {
+      if (a.shotRoot) continue
+      break
+    }
     if (a.guard || a.outcome === 'whiff') {
       hits = moves = damage = 0
       continue

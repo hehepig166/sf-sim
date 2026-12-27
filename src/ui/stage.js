@@ -68,6 +68,34 @@ export function cameraFor(width,height,p) {
   return {scale,center:width/2-camera*scale,floor:height*.85}
 }
 
+// One compact disc per projectile. A second rim distinguishes the OD pair.
+export function drawShot(ctx,rect,move) {
+  const x = (rect.left+rect.right)/2, y = (rect.top+rect.bottom)/2
+  ctx.save()
+  ctx.translate(x,y)
+  ctx.lineWidth = 2.5
+  ctx.strokeStyle = '#73330d'
+  ctx.fillStyle = move.heldShot ? '#ff7828' : '#ffc23b'
+  ctx.beginPath()
+  ctx.arc(0,0,16,0,2*Math.PI)
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = '#fffce9'
+  ctx.beginPath()
+  for (let i=0;i<8;i++) {
+    const r = i%2 ? 4 : 12, theta = i*Math.PI/4
+    ctx.lineTo(Math.cos(theta)*r,Math.sin(theta)*r)
+  }
+  ctx.fill()
+  if (move.shotId) {
+    ctx.strokeStyle = '#db7804'
+    ctx.beginPath()
+    ctx.arc(0,0,20,0,2*Math.PI)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
 function traceBeam(ctx,beam) {
   const [first,...rest] = beam.path
   ctx.beginPath()
@@ -222,14 +250,11 @@ export function makeStage(canvas,invalidate=()=>{}) {
     drawFighter(ctx,{...player,time,color:'#222320'})
     if (p.character==='ingrid') {
       for (const shot of actions) {
-        if (!shot.shotRoot || (shot.outcome!=='whiff' && frame>shot.events.at(-1).frame+4)) continue
+        if (!shot.shotRoot || frame<shot.release || frame>=shot.shotEnd+4) continue
         const elapsed = (shot.outcome==='whiff' ? frame : Math.min(frame,shot.contact))-shot.release
-        const rect = shotBox(shot.shotRoot,shot.move.shotId ?? shot.id,elapsed)
+        const rect = shotBox(shot.shotRoot,shot.id,elapsed,shot.move)
         if (!rect) continue
-        ctx.beginPath()
-        ctx.arc(rect.left+17,rect.top+17,17,0,2*Math.PI)
-        ctx.fillStyle='#232420'
-        ctx.fill()
+        drawShot(ctx,rect,shot.move)
         if (boxes) outline(ctx,rect,frame>=shot.contact && shot.outcome!=='whiff' ? '#ea8600' : '#d51e42')
       }
     }

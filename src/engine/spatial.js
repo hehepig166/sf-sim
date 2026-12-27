@@ -1,7 +1,7 @@
 import { positionThrow } from './throws.js'
 import { vanishShift } from './ingrid-actions.js'
 import { lastImpact } from './contact.js'
-import { shotBox } from './sun-shot.js'
+import { shotBox, shotLifetime } from './sun-shot.js'
 import { collision, hurtboxes, overlaps } from './geometry.js'
 import { phase } from './timing.js'
 import { activeIndex, actionTick, riseOffset } from './track.js'
@@ -128,14 +128,31 @@ export function projectShot(body,actions,frame,start,id,move) {
     const f = start+t-1
     if (f>frame) future.step({locked:true,push:pushAt(future,lastImpact(actions,f),f)})
   }
-  const root = future.snapshot()
-  const target = hurtboxes(root.foe,0,-root.facing)
-  for (let flight=0;flight<112;flight++) {
-    const rect = shotBox(root,move.shotId ?? id,flight)
-    if (!rect) break
-    if (target.some(box=>overlaps(rect,box))) return {root,flight}
+  return shotFlight(future.snapshot(),id,move,actions,start+move.startup-1)
+}
+
+export function shotFlight(root,id,move,actions,release) {
+  const life = shotLifetime(root,id,move)
+  const active = actions.filter(a=>a.shotRoot && a.defenderEnd>release)
+  const probe = {...root}
+  for (let flight=0;flight<life;flight++) {
+    // The earlier shot can push the target away or knock it down while
+    // this one is in flight. Both casts keep their own release position.
+    const frame = release+flight
+    const prior = active.length && lastImpact(active,frame)
+    if (prior) {
+      if (flight) {
+        const push = pushAt(probe,prior,frame)
+        probe.foe = Math.max(-stage.edge,Math.min(stage.edge,probe.foe+push))
+      }
+      const {action,event} = prior
+      if (action.knockdown && event===action.events.at(-1) && frame<event.until) continue
+    }
+    const target = hurtboxes(probe.foe,-root.foeLift,-root.facing)
+    const rect = shotBox(root,id,flight,move)
+    if (rect && target.some(box=>overlaps(rect,box))) return {root,flight,life}
   }
-  return {root}
+  return {root,life}
 }
 
 // With a passive dummy the future until the next attack connects is

@@ -347,6 +347,11 @@ main:has(#meter[hidden]) #steps small {display:none}
 .catalog-tools {margin:5px 0 12px}
 #content #find-move {height:35px;width:230px;min-width:80px;cursor:text;padding:0 10px;border:1px solid var(--line);border-radius:5px}
 #content #move-category,#content #find-move {font-size:14px}
+.shot-options {display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+.shot-options button {font-size:12px;border:1px solid var(--line);padding:4px 6px}
+.shot-options button[aria-pressed=true] {background:#fff0e4;border-color:#cf5318;color:#a3380e}
+.shot-options .cmd .attack {width:19px;height:19px}
+.shot-options .cmd .plus {width:9px;height:9px;margin:0 2px}
 #throw-mode {font-size:12px;margin:5px 0 0;padding:3px 6px;border:1px solid var(--line)}
 .ingrid-buttons>div {display:flex;gap:6px;align-items:center;margin:9px 0;font-size:13px}
 .ingrid-buttons .cmd {min-width:118px;margin:0}

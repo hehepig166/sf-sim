@@ -82,6 +82,22 @@ These values are **trainer outputs** at minimum starting distance (148), rounded
 
 Run `node --test tests/spacing.test.js` to check both facings and both snapshots. For a direct comparison, capture the same starting floor marks, first impact, final impact and wake-up in training mode. Record the patch and the defender’s recovery choice.
 
+## Checking Sun Shot
+
+In **Free practice**, set **Training settings → Free practice distance** to **Far**. Roll **↓ ↘ →** and press one or two punches. Hold the same button or pair through startup. Orange marks a held shot. A second rim marks OD. At **Mid-range**, tapping heavy hits a standing dummy on the descent while holding it sends the shot overhead. Drills keep their close start.
+
+[Compare the tap and hold at the same frame](ingrid-sun-shot.png). In **Move list**, search for `236PP`, select the pair, then toggle **Held**. The timeline includes travel after the caster recovers.
+
+| Punch | OD pair | Hold | Initial speed | Tap | Hold speed | OD tap | OD held |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Light | Light + medium | 17f | 0.043 | 0.11 | 0.17 | 0.13 | 0.18 |
+| Medium | Light + heavy | 17f | 0.065 | 0.11 | 0.17 | 0.13 | 0.18 |
+| Heavy | Medium + heavy | 15f | 0.038 | 0.125 | 0.17 | 0.125 | 0.18 |
+
+Speeds are in [FAT](../data/ingrid/README.md) distance units per frame. The notes specify 0.13 only for the two horizontal OD pairs, so the high OD tap uses the regular high value. [Ingrid Laboratory](https://sf6-ingrid-laboratory.tech/special.html) lists the button pairs and hold timings. The [frame table](https://dood.gg/en/street-fighter-6/ingrid/frames/) gives two extra recovery frames for an unheld high shot that has yet to connect at frame 39, or 34 for OD. The tap descends after 39 active frames and lasts at most 20 more. [Shoryu](https://shoryu.site/character/ingrid) describes the high hold and simultaneous regular and OD projectiles.
+
+The [trajectory](../src/engine/sun-shot.js) uses estimated launch offsets, a ten-tick initial movement, a horizontal pause and an approximate descent angle. The dummy cannot jump into a high shot, interrupt the cast or send a projectile back. The tests check both facings, overlapping shots and corner-to-corner travel on both snapshots. Run `node --test tests/sun-shot.test.js`.
+
 ## Checking Sun Flare and Solar Burst
 
 The [Sun Flare comparison](https://note.com/takukakugamer/n/n948d77e482b2?hl=en) groups the attacks by reach and hit count. Medium preserves crests. Heavy spends up to two. OD starts one level higher and costs two Drive bars. These are the four resulting grounded attacks.
@@ -103,4 +119,4 @@ The pinned tables have no numerical laser reach. The [beam settings](../src/engi
 
 Holding grounded light punch through charge frames 23, 85 and 131 extends the charge. The full sequence awards crests on 42, 88, 134 and 182. A short charge instead awards one on 47. Heavy casts spend the first crest on frame 2 and a second at first activity. Replays derive the balance from those events. At four crests the trainer caps the count and omits the extra Drive gain.
 
-For a neutral or forward jump, the trainer accepts the air charge on frames 17–33 and attacking Solar Burst on frames 13–29. The air stall is an estimate. Late inputs without a projectile, held Sun Shot and overlapping projectile actions are outside the model. The 14 reference-only entries cover Drive Reversal, Drive Rush as a standalone preview, taunt, SA2, Critical Art and nine alternate-form moves. The Drive Rush cancel works in practice but has no isolated preview. The [data notes](../data/ingrid/README.md) explain why the fourth heavy Sun Rise contact remains open.
+For a neutral or forward jump, the trainer accepts the air charge on frames 17–33 and attacking Solar Burst on frames 13–29. The air stall is an estimate. The 14 reference-only entries cover Drive Reversal, Drive Rush as a standalone preview, taunt, SA2, Critical Art and nine alternate-form moves. The Drive Rush cancel works in practice but has no isolated preview. The [data notes](../data/ingrid/README.md) explain why the fourth heavy Sun Rise contact remains open.

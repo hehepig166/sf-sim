@@ -4,10 +4,48 @@ import { cancelWindow, nextWindow, preview, strike } from './timing.js'
 import { supports } from './contact.js'
 import { collision } from './geometry.js'
 import { targetFor } from './targets.js'
-import { stepWorld, project, projectShot } from './spatial.js'
+import { shotButtons } from './sun-shot.js'
+import { stepWorld, project, projectShot, shotFlight } from './spatial.js'
 import { charge, crestBalance, extendCharge, extendSun, withCrests } from './crests.js'
 import { Movement, flight, relative } from './movement.js'
 import { chordTicks } from './buttons.js'
+
+// Evaluate a projectile at its arrival, including a previous shot that can
+// hit after the next cast has begun. A hold can change both arrival and guard.
+function planShot(moves,actions,id,move,start,press,opening,shot) {
+  const {root,flight,life} = shot
+  const prev = actions.at(-1)
+  let outcome = flight==null ? 'whiff' : opening
+  if (outcome==='left' || outcome==='right') {
+    outcome = root.facing===(outcome==='left' ? -1 : 1) ? 'block' : 'hit'
+  }
+  let gapNotice
+  if (prev && prev.outcome!=='whiff' && outcome!=='whiff') {
+    const arrival = start+move.startup-1+flight
+    const prior = prev.events.findLast(e=>e.frame<(prev.shotRoot ? arrival : start))
+    if (prior && arrival>=prior.until) {
+      if (!prev.guard) outcome='block'
+      gapNotice = {kind:'guarded',frames:arrival-prior.until+1}
+    } else if (prior && prev.knockdown) outcome='whiff'
+  }
+  const a = strike(moves,id,start,press,outcome,{move,flight})
+  a.shotRoot = root
+  a.shotOpening = opening
+  a.gapNotice = gapNotice
+  a.shotEnd = outcome==='whiff' ? a.release+life : a.events.at(-1).frame+1
+  for (const e of a.events) e.side = root.facing
+  return a
+}
+
+// Lock a hold only after the actual punch or pair survives all of startup.
+function releaseShot(moves,actions) {
+  const a = actions.at(-1)
+  const move = {...a.move,heldShot:true}
+  const previous = actions.slice(0,-1)
+  const shot = shotFlight(a.shotRoot,a.id,move,previous,a.release)
+  Object.assign(a,planShot(moves,previous,a.id,move,a.start,a.press,a.shotOpening,shot))
+  a.held = false
+}
 
 // The drill observes combat. It has no veto over movement, attacks or cancels.
 // Passing movement rates enables spatial play. Tests can run stationary
@@ -83,7 +121,11 @@ export class Session {
   }
   get finish() {
     if (!this.last) return 0
-    return Math.max(this.last.rush?.end ?? this.last.end,this.last.defenderEnd)
+    let end = Math.max(this.last.rush?.end ?? this.last.end,this.last.defenderEnd)
+    for (const a of this.actions) {
+      if (a.shotRoot) end = Math.max(end,a.shotEnd,a.defenderEnd)
+    }
+    return end
   }
   get position() {
     if (!this.body) return null
@@ -153,6 +195,9 @@ export class Session {
       return
     }
     if (this.last && this.frame < this.finish+30) ++this.frame
+    if (this.last?.shotRoot && this.last.held && this.frame===this.last.release) {
+      releaseShot(this.moves,this.actions)
+    }
     extendCharge(this.last,this.frame)
     if (this.last?.sunLevels) extendSun(this.last,this.frame,this.crests)
     const parry = this.last
@@ -179,7 +224,10 @@ export class Session {
     }
     this.recoverDrive()
     if (!this.last) return
-    if (this.frame === this.last.contact && this.last.outcome === 'whiff') {
+    // A projectile can land after a later action has already missed.
+    const impact = this.actions.findLast(a=>a.shotRoot && a.contact===this.frame && a.outcome!=='whiff')
+    if (impact && (impact.gapNotice || this.notice?.kind==='whiff')) this.notice = impact.gapNotice ?? null
+    if (this.frame === (this.last.shotEnd ?? this.last.contact) && this.last.outcome === 'whiff') {
       this.notice = this.last.missReason ?? {kind:'whiff'}
       if (this.route.length) this.result = {kind:'whiff'}
     }
@@ -279,6 +327,11 @@ export class Session {
       this.notice = {kind:'normalOnly',id}
       return false
     }
+    if (move.sunShot && this.actions.some(a=>a.shotRoot && a.shotEnd>start &&
+        !!a.move.shotId===!!move.shotId)) {
+      this.notice = {kind:'shotActive'}
+      return false
+    }
     if (move.driveCost>this.drive) {
       this.notice = {kind:'driveLow',frames:move.driveCost}
       return false
@@ -304,14 +357,20 @@ export class Session {
       if (body) this.path[frame] = body.snapshot()
       return true
     }
+    if (move.sunShot && body) {
+      const shot = projectShot(body,this.actions,frame,start,id,move)
+      const action = planShot(moves,this.actions,id,move,start,frame,outcome,shot)
+      action.holdButtons = shotButtons(id,move)
+      action.held = held
+      if (transition && !(prev.shotRoot && prev.contact>=start)) action.transition = transition
+      this.spendDrive(move.driveCost ?? 0)
+      this.actions.push(action)
+      this.path[frame] = body.snapshot()
+      return true
+    }
     const options = {move,enhanced}
     if (body) {
-      if (move.sunShot) {
-        const shot = projectShot(body,this.actions,frame,start,id,move)
-        options.shotRoot = shot.root
-        if (shot.flight==null) outcome = 'whiff'
-        else options.flight = shot.flight
-      } else if (move.projectile) {
+      if (move.projectile) {
         options.flight = flight(id,body.gap)
       } else {
         if (move.airborne && ((body.jump?.attacked && !move.airTarget) || !body.airborne)) return false
@@ -331,13 +390,13 @@ export class Session {
     }
     if (prev?.events.length && prev.outcome!=='whiff' && outcome !== 'whiff') {
       const arrival = start+(options.contacts?.[0].tick ?? move.startup)-1+(options.flight ?? 0)
-      const cutoff = prev.shotRoot && move.super ? arrival : start
+      const cutoff = prev.shotRoot ? arrival : start
       const prior = prev.events.findLast(e => e.frame < cutoff)
-      const gap = arrival-(prior?.until ?? 0)
+      const gap = prior ? arrival-prior.until : null
       if (move.grab) {
         // A grounded throw cannot catch the dummy during stun or wake-up protection.
-        if (gap<2) outcome = 'whiff'
-      } else if (prev.knockdown && gap < 0 && transition!=='target' && transition!=='cancel') {
+        if (gap!=null && gap<2) outcome = 'whiff'
+      } else if (prev.knockdown && gap!=null && gap < 0 && transition!=='target' && transition!=='cancel') {
         if (!prev.juggle?.follow.includes(id) || arrival>=prev.juggle.land) {
           if (prev.move.beam && !prev.move.airborne && !prev.move.super && move.vanish) {
             // The player has recovered. Execute the teleport even if the
@@ -352,7 +411,7 @@ export class Session {
           }
         }
       }
-      if (gap >= 0 && !move.grab) {
+      if (gap!=null && gap >= 0 && !move.grab) {
         if (!prev.guard) outcome = 'block'
         this.notice = {kind:'guarded',frames:gap+1}
       }
@@ -369,7 +428,6 @@ export class Session {
     }
     if (body && action.move.throwConnected) action.grabRoot = body.snapshot()
     if (body && move.airborne) body.jump.attacked = true
-    if (options.shotRoot) action.shotRoot = options.shotRoot
     if (body && move.projectile) action.events[0].side = body.facing
     if (target && transition === 'target') action.target = target.key
     if (transition) action.transition = transition
