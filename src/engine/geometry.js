@@ -2,7 +2,7 @@
 // A contact is an overlap of a live strike and a vulnerable region. Pushboxes
 // constrain position independently. No coordinates depend on canvas dimensions.
 import { beamShape, beamOverlaps } from './beams.js'
-import { vanishOffset } from './ingrid-actions.js'
+import { vanishHeight } from './ingrid-actions.js'
 import { shotBox } from './sun-shot.js'
 import { samplePose } from '../motion/index.js'
 import { reach, stage } from './movement.js'
@@ -49,10 +49,12 @@ export function attackFrame(body,id,move,t,progress=progressAt(move,t)) {
   const {facing,heading,character} = body
   const pose = {pose:id,move,character,moveTick:t,airborne:move.airborne,target:move.target,direction:heading}
   if (move.hover && body.y===0 && body.pose!=='land') pose.airborne = false
-  const arc = move.vanish ? vanishOffset(move,t) : move.airborneFrames || move.riseFrames || move.groundRush ? riseOffset(id,move,t) : {x:0,y:0}
+  const lift = move.vanish ? vanishHeight(move,t)
+    : move.airborneFrames || move.riseFrames || move.groundRush ? riseOffset(id,move,t).y : 0
   const x = body.x+facing*approach(pose,progress)
-  const y = 0-body.y-arc.y
+  const y = 0-body.y-lift
   const actor = {...pose,x,y,facing,progress}
+  if (move.vanish) actor.hidden = t>=move.invulnerable[0] && t<=move.invulnerable[1]
   const index = activeIndex(move,t)
   const attacks = []
   if (move.passive) return {actor,attacks,index:-1}
@@ -79,8 +81,13 @@ export function attackFrame(body,id,move,t,progress=progressAt(move,t)) {
     if (strip) attacks.push(strip)
     return {actor,attacks,index}
   }
+  if (id==='2KKK') {
+    // Only the descending hip attacks. The tucked legs remain vulnerable.
+    attacks.push(at(tip-34,height-22,Math.min(tip+21,limit),height+19))
+    return {actor,attacks,index}
+  }
   const edge = Math.min(tip+8,limit)
-  const depth = move.airborneFrames ? 39 : id.endsWith('K') ? 26 : 19
+  const depth = joints.ring?.depth ?? (move.airborneFrames ? 39 : id.endsWith('K') ? 26 : 19)
   const inner = move.airborne ? Math.max(9,tip-96) : Math.min(edge-42,69)
   if (inner<edge) attacks.push(at(inner,height-depth,edge,Math.min(-1,height+depth)))
   if (move.crossUp) {
@@ -109,6 +116,10 @@ export function movingHurtboxes(actor,move=actor.move,t=actor.moveTick,airStrike
     cover(p.hip,p.frontKnee,11),cover(p.hip,p.rearKnee,11),
     cover(p.frontKnee,p.frontAnkle,10),cover(p.rearKnee,p.rearAnkle,10)]
   if (actor.character==='ingrid') {
+    if (actor.pose==='2HP' && actor.whiff && t>=move.startup+move.active && t<=move.total) {
+      // The exposed area persists during whiff recovery, even as the arm retracts.
+      boxes.push(worldBox(x,y,facing,50,-138,172,-94))
+    }
     boxes.push(cover(p.frontShoulder,p.frontElbow,10),cover(p.rearShoulder,p.rearElbow,10),
       cover(p.frontAnkle,p.frontToe,8),cover(p.rearAnkle,p.rearToe,8))
   }

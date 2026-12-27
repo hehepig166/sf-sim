@@ -1,5 +1,5 @@
 import { FrameClock } from '../engine/clock.js'
-import { vanishOffset } from '../engine/ingrid-actions.js'
+import { vanishShift } from '../engine/ingrid-actions.js'
 import { attackFrame, movingHurtboxes, pushbox } from '../engine/geometry.js'
 import { stage } from '../engine/movement.js'
 import { riseOffset, activeIndex } from '../engine/track.js'
@@ -47,7 +47,9 @@ export function modelFor(data,row) {
 export function inspectFrame({id,move},tick,movement) {
   const duration = move.throwConnected ? move.startup+move.throwDuration : move.total ?? move.startup+move.active+5
   const root = {character:movement.character,x:0,y:0,facing:1,heading:0}
-  if (move.vanish) root.x = vanishOffset(move,tick).x
+  // Use a stationary target for both attacking teleports.
+  const targetGap = 380
+  if (move.vanish && tick>move.invulnerable[1]) root.x = vanishShift(move,targetGap)
   if (move.riseFrames || move.groundRush) root.x = riseOffset(id,move,tick).x
   if (move.airborne) {
     root.toLand = duration-tick+1
@@ -61,10 +63,12 @@ export function inspectFrame({id,move},tick,movement) {
     root.y = 4*u*(1-u)*movement.jumpHeight*stage.unit
   }
   const {actor,attacks} = attackFrame(root,id,move,tick)
+  if (id==='2HP') actor.whiff = true
   // The isolated preview has no opposing body to constrain the advancing foot.
   const center = move.impact ? actor.x+samplePose(actor).hip[0] : root.x
   const phase = previewPhase(move,tick)
-  const dummy = move.throwConnected
+  const dummy = move.vanish && !move.passive ? {x:targetGap,y:0,facing:-1,pose:'idle'}
+    : move.throwConnected
     ? tick>=move.startup ? grabbedDummy({move,contact:move.startup,grabRoot:{...root,foe:stage.spawn}},tick)
       : {x:stage.spawn,y:0,facing:-1,pose:'idle'}
     : null
@@ -97,7 +101,7 @@ function paint(canvas,sample) {
   drawBeam(ctx,attacks)
   if (sample.dummy) drawFighter(ctx,{...sample.dummy,color:'#c43d22'})
   drawFighter(ctx,{...actor,time:0,color:'#222320'})
-  outline(ctx,body,'#717480')
+  if (!actor.hidden) outline(ctx,body,'#717480')
   for (const b of vulnerable) outline(ctx,b,defenseColor(actor))
   for (const b of attacks) outline(ctx,b,b.grab ? '#8a48bc' : '#d51e42')
   ctx.resetTransform()

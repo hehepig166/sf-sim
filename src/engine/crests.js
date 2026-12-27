@@ -74,6 +74,12 @@ function flare(row,cost,airborne=false) {
     knockdown:parseInt(String(row.hit).split('+')[1]),hit:null,starterPenalty:30,
     damage:parts.reduce((a,b)=>a+b),hitstop:stops[0]
   }
+  // Only the grounded, full-screen Flare tiers launch into these links.
+  if (!airborne && profile.beam.full) {
+    move.juggle = profile.beam.tier===4
+      ? {follow:['6KKK','2KKK'],height:154}
+      : {follow:['6KKK'],height:132}
+  }
   if (airborne) {
     const [,forward,neutral=forward] = /^(\d+)(?:\((\d+)\))?/.exec(row.recovery)
     Object.assign(move,{airborne,hover:8,landingRecovery:+forward,neutralRecovery:+neutral,

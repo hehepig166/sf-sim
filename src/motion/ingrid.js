@@ -37,8 +37,6 @@ const strikes = {
     target([50,-127], -38, [53,-196], [-89,-143], [174,-119,.09], [2,-9])],
   '2LP':[target([11,-67], 27, [153,-114], [12,-104], [45,-9], [-72,-17,.55])],
   '2MP':[target([20,-71], 33, [172,-139], [1,-115], [64,-9], [-72,-17,.55]), sweep],
-  '2HP':[target([44,-67], 49, [102,-97], [211,-116], [80,-9], [-70,-23,.87], -15), sweep,
-    target([48,-62], 53, [94,-80], [211,-116], [80,-9], [-59,-28,.89], -17)],
   '2LK':[target([17,-63], 8, [80,-104], [-39,-83], [140,-39,.40], [-72,-9]), sweep],
   '2MK':[target([49,-67], -23, [85,-149], [-66,-106], [170,-25,.35], [-49,-9]), coil],
   '2HK':[target([65,-54], -47, [35,-132], [-74,-61], [186,-18,.27], [-42,-9]), coil,
@@ -229,32 +227,55 @@ function grab(back, t, ready, move, tick) {
 
 const brace = target([-11,-97], 7, [46,-217], [66,-145], [46,-9], [-59,-9], 10)
 
+// Turn through a low advancing sweep. The shoulders change sides as the
+// arms open, and the outside of the arc carries the attack past the body.
+export const ring = {x:36,y:-106,radius:156,depth:57}
+function stellarRing(t, ready) {
+  return sequence(t, [
+    [0,ready],
+    [.15,target([-16,-74], 4, [12,-238], [27,-119], [35,-9], [-69,-17,.55])],
+    [.29,target([-6,-60], 23, [111,-154], [-69,-88], [26,-9], [-64,-17,.55], 7)],
+    [.4,target([14,-60], 38, [116,-75], [-56,-101], [35,-9], [-65,-17,.55], 10)],
+    [.5,target([18,-56], 35, [74,-183], [-46,-113], [35,-9], [-65,-17,.55], 1)],
+    [.6,target([14,-51], 33, [-39,-177], [-38,-82], [35,-9], [-65,-17,.55], -13)],
+    [.74,target([5,-64], 15, [-57,-118], [86,-87], [32,-9], [-65,-17,.55], -16)],
+    [.9,target([-8,-70], 6, [20,-166], [44,-105], [37,-9], [-70,-17,.55], 0)],
+    [1,ready]
+  ])
+}
+
+const sink = target([-11,-83], -7, [29,-191], [18,-128], [46,-9], [-59,-9])
+const fold = target([-6,-92], 12, [58,-172], [35,-136], [70,-92,.7], [11,-46,1])
+const dropKick = target([28,-109], -55, [10,-222], [-110,-130], [157,-121,.12], [152,-84,.22])
+const kickEnd = target([36,-98], -59, [16,-200], [-114,-112], [163,-109,.13], [160,-71,.26])
+const hover = target([60,-115], -15, [132,-201], [-53,-143], [146,-130,.1], [103,-78,.3])
+const hipDrop = target([93,-77], -39, [119,-197], [-52,-112], [183,-151,-.15], [165,-102,.1])
+const hipEnd = target([99,-60], -49, [114,-184], [-61,-94], [191,-112,.04], [176,-75,.19])
+const catchDrop = target([63,-69], -24, [120,-130], [-32,-111], [115,-28,.33], [36,-18,.35])
+const sit = target([41,-53], -5, [104,-88], [-40,-94], [94,-9], [-22,-9])
+
 function vanish(pose, t, ready, move, tick) {
   if (pose === '4KKK') return sequence(t, [
-    [0,ready], [.25,cushion],
-    [.38,target([-18,-111], -23, [38,-186], [1,-118], [75,-49,.69], [-71,-48,1])],
-    [.54,target([-12,-119], -8, [66,-161], [-4,-143], [50,-37,.8], [-59,-9])],
-    [.68,planted], [1,ready]
+    [0,ready], [.23,sink],
+    [.38,target([-21,-109], -24, [41,-191], [-47,-120], [63,-52,.61], [-66,-9])],
+    [.56,target([-25,-108], -11, [77,-175], [-76,-155], [51,-46,.8], [-66,-9])],
+    [.71,target([-12,-80], 24, [127,-134], [-8,-96], [58,-9], [-66,-9])],
+    [.88,planted], [1,ready]
   ])
   const down = pose === '2KKK'
-  const extend = down
-    ? target([-13,-111], 31, [95,-168], [-78,-145], [81,-22,.52], [-54,-94,1.25])
-    : target([8,-117], -24, [69,-184], [-88,-126], [136,-93,.15], [-51,-47,1])
-  const finish = down
-    ? target([-10,-109], 33, [104,-149], [-64,-151], [82,-21,.46], [-50,-77,1.12])
-    : target([12,-108], -19, [74,-166], [-76,-126], [139,-79,.24], [-40,-55,1])
+  const extend = down ? hipDrop : dropKick
+  const finish = down ? hipEnd : kickEnd
   if (move?.flight && tick != null) {
     const [up,last] = move.flight
     const contact = move.startup
-    const land = last+1
-    return sequence(tick, [[0,ready], [up/2,wind], [up-4,cushion], [up-1,planted], [up,spring],
-      [(up+contact)/2,down ? tuck : turn], [contact,extend],
-      [contact+move.active-1,finish], [last,spring], [land,planted],
-      [land+3,cushion], [move.total+1,ready]])
+    const appear = move.invulnerable[1]+1
+    return sequence(tick, [[0,ready], [11,sink], [up-1,planted], [up,spring],
+      [appear,fold], ...(down ? [[contact-6,hover]] : []), [contact,extend], [contact+move.active-1,finish],
+      [last,down ? catchDrop : spring], [last+1,down ? sit : planted],
+      [last+4,cushion], [move.total+1,ready]])
   }
-  return sequence(t, [[0,ready], [.11,cushion], [.21,lift],
-    [.31,down ? tuck : turn], [.4,extend], [.6,finish], [.72,tuck], [.82,planted],
-    [.89,cushion], [1,ready]])
+  return sequence(t, [[0,ready], [.13,sink], [.3,down ? hover : fold], [.4,extend], [.6,finish],
+    [.72,down ? catchDrop : spring], [.82,down ? sit : planted], [.89,cushion], [1,ready]])
 }
 
 export function sample(pose, t, guard, direction, {move,moveTick,inAir,followUp}) {
@@ -268,6 +289,7 @@ export function sample(pose, t, guard, direction, {move,moveTick,inAir,followUp}
       : target([20,-100], 38, [116,-136], [-37,-144], [69,-28,.56], [-87,-28,.77])
     return sequence(t, [[0,ready], [.13,cushion], [.47,lunge], [.82,planted], [1,ready]])
   }
+  if (pose === '2HP') return stellarRing(t,ready)
   if (pose === 'HPHK') return sequence(t, [[0,ready], ...impact, [1,ready]])
   if (pose === 'LPLK' || pose === '4LPLK') return grab(pose === '4LPLK',t,ready,move,moveTick)
   if (pose.endsWith('KKK')) return vanish(pose,t,ready,move,moveTick)

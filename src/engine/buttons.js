@@ -62,10 +62,13 @@ export class Buttons {
       reader.used = prior.used
       const chord = combined(keys,dir,reader,tick)
       if (chord) {
-        this.first = null
+        // An OD kick pair can still turn into KKK before the chord closes.
+        const pending = chord==='236KK' || chord==='22KK'
+        if (pending) prior.keys = keys
+        else this.first = null
         const currentDir = s.body?.dir
-        Object.assign(s,prior.state)
-        if (['214PP','236PP','236KK','22KK'].includes(chord)) reader.used = tick
+        Object.assign(s,pending ? checkpoint(prior.state) : prior.state)
+        if (['214PP','236PP','236KK','22KK'].includes(chord) || chord.endsWith('KKK')) reader.used = tick
         const strength = keys.includes('LP') ? (keys.includes('MP') ? 'L' : 'M') : 'H'
         attack(chord,strength)
         for (let t=prior.tick;t<tick;t++) s.tick()

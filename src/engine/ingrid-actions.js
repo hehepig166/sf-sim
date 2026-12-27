@@ -14,9 +14,9 @@ export function ingridActions(reference) {
     return {...strike(id),grab:true,backThrow,throwDuration:backThrow ? 44 : 38,
       punishDamage:Number(read(id).damage.match(/\((\d+)\)/)[1])}
   }
-  function vanish(id,flight,height,travel) {
+  function vanish(id,flight,height) {
     const move = strike(id)
-    return {...move,vanish:true,flight,height,travel,invulnerable:[13,27],
+    return {...move,vanish:true,flight,height,invulnerable:[13,27],
       recovery:move.total-move.startup-move.active+1,starterPenalty:id==='2KKK' ? 20 : 0}
   }
   function veil(id) {
@@ -32,19 +32,24 @@ export function ingridActions(reference) {
     '22K':veil('22K'),'22KK':veil('22KK'),
     '4KKK':{name:retreat.name,vanish:true,passive:true,travel:-1.74,invulnerable:[13,26],
       startup:retreat.startup,active:14,recovery:retreat.recovery,total:retreat.total},
-    '6KKK':vanish('6KKK',[21,46],48,2.4),
-    '2KKK':vanish('2KKK',[20,48],121,1.55)
+    '6KKK':vanish('6KKK',[21,46],48),
+    '2KKK':{...vanish('2KKK',[20,48],186),bounce:{follow:['236MK'],height:94}}
   }
 }
 
 const clamp = x => Math.max(0,Math.min(1,x))
 const ease = x => clamp(x)**2*(3-2*clamp(x))
-export function vanishOffset(move,tick) {
-  const [first,last] = move.invulnerable
-  const u = ease((tick-first+1)/(last-first+1))
-  const [lift,land] = move.flight ?? [0,1]
+// Sample the opponent on reappearance. Only the retreat travels a fixed distance.
+// The attack's range is measured from the new root.
+export function vanishShift(move,gap) {
+  return move.passive ? move.travel*stage.unit : Math.max(0,gap-stage.body)
+}
+
+export function vanishHeight(move,tick) {
+  if (!move.flight) return 0
+  const [lift,land] = move.flight
   const v = clamp((tick-lift+1)/(land-lift+2))
-  return {x:move.travel*stage.unit*u,y:4*v*(1-v)*(move.height ?? 0)}
+  return 4*v*(1-v)*move.height
 }
 
 // Relative training coordinates for the captured dummy. Keep both roots inside

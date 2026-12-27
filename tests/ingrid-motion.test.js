@@ -177,9 +177,9 @@ test('a missed throw retracts while connected throws pull and release on opposit
   }
 })
 
-test('vanishing kicks leave and regain the floor on their move windows', () => {
+test('Vanishing Sun lands with both feet forward or with the hip below the tucked legs', () => {
   const roster = characterData(read('2026-12-17')).moves
-  for (const [id,reach] of [['6KKK',158],['2KKK',100]]) {
+  for (const id of ['6KKK','2KKK']) {
     const move = roster[id]
     const at = tick => sample(id,progressAt(move,tick),{move,moveTick:tick})
     const [first,last] = move.flight
@@ -188,9 +188,37 @@ test('vanishing kicks leave and regain the floor on their move windows', () => {
       assert.ok(at(tick).rearAnkle[1]<-9 && at(tick).frontAnkle[1]<-9)
     }
     assert.equal(at(last+1).rearAnkle[1],-9)
-    assert.equal(Math.round(at(move.startup).frontToe[0]),reach)
+    for (let t=move.startup;t<move.startup+move.active;t++) {
+      const p=at(t)
+      if (id==='6KKK') {
+        assert.deepEqual(p.contact,p.frontToe)
+        assert.ok(Math.min(p.frontAnkle[0],p.rearAnkle[0])>p.hip[0]+115)
+        assert.ok(p.collar[0]<p.hip[0]-50)
+      } else {
+        assert.deepEqual(p.contact,p.hip)
+        assert.ok(Math.max(p.frontToe[1],p.rearToe[1])<p.hip[1])
+        assert.ok(p.hip[0]>p.head[0])
+      }
+    }
   }
   assert.ok(sample('4KKK',.38).head[0] < sample('idle',0).head[0])
+})
+
+test('Stellar Ring sweeps up from a crouch and extends beyond the arm only during activity',()=>{
+  const data=characterData(read('2026-12-17'))
+  const id='2HP', move=data.moves[id]
+  assert.ok(onTick(id,5).frontFist[1]<onTick(id,5).head[1])
+  assert.ok(onTick(id,12).turn>0 && onTick(id,14).turn<0)
+  assert.ok(inspectFrame({id,move},12,data.movement).actor.x>40)
+  for (let t=1;t<=move.total;t++) {
+    const {actor,attacks,vulnerable}=inspectFrame({id,move},t,data.movement)
+    const p=samplePose(actor)
+    assert.equal(!!p.ring,t>=12 && t<=14)
+    assert.equal(p.frontAnkle[1],-9)
+    if (!p.ring) continue
+    assert.ok(Math.max(...vulnerable.map(r=>r.right))<attacks[0].right-55)
+    assert.ok(Math.abs(actor.x+p.ring.x+p.ring.radius-attacks[0].right)<8)
+  }
 })
 
 test('parry holds a steady guard and unstocked OD Sun Flare raises a knee and casts with both hands', () => {

@@ -106,7 +106,7 @@ export function outline(ctx,rect,color) {
 function drawBoxes(ctx,p,actor,attacks,foe,stunned) {
   const target = foe.carry || !p.foeLift && foe.pose==='knockdown' && foe.progress>0 ? []
     : foe.pose==='5LP' ? movingHurtboxes(foe) : hurtboxes(foe.x,foe.y,foe.facing)
-  outline(ctx,pushbox(p.x,actor.y),'#717480')
+  if (!actor.hidden) outline(ctx,pushbox(p.x,actor.y),'#717480')
   if (!foe.carry) outline(ctx,pushbox(p.foe,foe.y),'#717480')
   for (const b of movingHurtboxes(actor)) {
     outline(ctx,b,defenseColor(actor))
@@ -169,6 +169,7 @@ export function makeStage(canvas,invalidate=()=>{}) {
     const shape = a ? attackFrame(p,a.id,a.move,actionTick(a,poseFrame),progress)
       : {actor:{x:p.x,y:-p.y,character:p.character,facing:p.facing,pose:p.pose,direction:p.heading,progress,crouch:p.crouch},attacks:[]}
     const player = shape.actor
+    player.whiff = a?.outcome==='whiff'
     if (a?.transition && frame < a.release && a.transition!=='rush') {
       const prev = actions[actions.indexOf(a)-1]
       const before = a.start-1
@@ -203,7 +204,7 @@ export function makeStage(canvas,invalidate=()=>{}) {
       foe.progress = .12*ease(age/(hit.end-hit.contact-event.stop))+.88*ease((frame-hit.end)/hit.advantage)
     }
     const foot = player.move?.impact ? player.x+player.facing*samplePose(player).rearAnkle[0] : player.x
-    shadow(ctx,foot,112+player.y*.21)
+    if (!player.hidden) shadow(ctx,foot,112+player.y*.21)
     shadow(ctx,p.foe,112+foe.y*.21)
     drawFighter(ctx,{...foe,time:time+.53,color:'#c43d22'})
     drawBeam(ctx,shape.attacks)

@@ -7,7 +7,7 @@ import { CommandReader } from '../src/engine/input.js'
 import { Buttons } from '../src/engine/buttons.js'
 import { totals, inspect } from '../src/engine/contact.js'
 import { defenseAt, dummyJab } from '../src/engine/defense.js'
-import { attackFrame, movingHurtboxes, overlaps } from '../src/engine/geometry.js'
+import { attackFrame, collision, movingHurtboxes, overlaps } from '../src/engine/geometry.js'
 import { stage, reach } from '../src/engine/movement.js'
 import { phase, defenderPhase } from '../src/engine/timing.js'
 import { throwPose } from '../src/engine/ingrid-actions.js'
@@ -171,6 +171,10 @@ test('all three Vanishing Sun variants respect the exact invulnerable and landin
     for (let t=1;t<=move.total;t++) {
       const f=inspectFrame({id,move},t,d.movement)
       assert.equal(f.vulnerable.length===0,t>=13 && t<=(active?27:26))
+      assert.equal(f.actor.hidden,f.vulnerable.length===0)
+      if (active) {
+        assert.equal(f.actor.x,t<28 ? 0 : f.dummy.x-stage.body)
+      }
       assert.equal(!!f.attacks.length, !!active && t>=active && t<active+4)
       if (land) assert.equal(f.actor.y<0,t>=move.flight[0] && t<=land)
     }
@@ -178,6 +182,51 @@ test('all three Vanishing Sun variants respect the exact invulnerable and landin
     tick(s,s.finish)
     assert.equal(totals(s.actions,s.finish).damage,damage)
     if (!active) assert.ok(Math.abs((origin-s.body.x)/stage.unit-1.74)<1e-6)
+  }
+})
+
+test('offensive teleports reach either corner and lock once before active frames',()=>{
+  for (const data of versions) for (const id of ['6KKK','2KKK']) for (const side of [-1,1]) {
+    for (const gap of [stage.body,stage.spawn,450,600,2*stage.edge]) for (const opening of ['hit','block']) {
+      const s=practice(opening,{},data), b=s.body
+      b.x=-side*gap/2
+      b.foe=side*gap/2
+      b.facing=side
+      s.press(id)
+      const {move,contact,outcome}=s.last
+      assert.equal(outcome,opening)
+      assert.equal(contact,move.startup-1)
+      tick(s,26)
+      assert.equal(b.gap,gap)
+      s.tick()
+      assert.equal(b.gap,stage.body)
+      tick(s,contact-s.frame)
+      assert.equal(b.gap,stage.body)
+      assert.equal(collision(b,id,move,move.startup)?.side,side)
+      assert.equal(s.path[contact].x,s.path[27].x)
+      assert.equal(b.foe,side*gap/2)
+      const probe=b.copy()
+      probe.foe=probe.x+side*(reach(move)+1)
+      assert.equal(collision(probe,id,move,move.startup),undefined)
+    }
+    const s=practice('hit',{},data), b=s.body
+    b.x=-side*stage.edge
+    b.foe=side*100
+    b.facing=side
+    s.press(id)
+    tick(s,26)
+    b.foe+=side*50
+    s.tick()
+    const x=b.x
+    assert.equal(b.gap,stage.body)
+    b.foe+=side*150
+    tick(s,s.last.contact-s.frame)
+    assert.equal(b.x,x)
+    assert.equal(collision(b,id,s.last.move,s.last.move.startup),undefined)
+    tick(s,3)
+    assert.equal(s.last.outcome,'whiff')
+    assert.equal(s.last.end,s.last.move.total)
+    assert.equal(totals(s.actions,s.finish).damage,0)
   }
 })
 
@@ -199,7 +248,8 @@ test('OD Sun Flare and OD Solar Burst use two bars and up to two crests',()=>{
 test('chords replace either first edge without delaying single attacks or losing a motion',()=>{
   for (const [dir,buttons,id] of [['5',['LP','LK'],'LPLK'],['4',['LK','LP'],'4LPLK'],
     ['5',['HK','HP'],'HPHK'],['5',['MP','MK'],'MPMK'],['214',['LP','MP'],'214PP'],
-    ['252',['LK','HK'],'22KK'],['6',['HK','MK','LK'],'6KKK']]) {
+    ['252',['LK','HK'],'22KK'],['6',['HK','MK','LK'],'6KKK'],['2',['LK','MK','HK'],'2KKK'],
+    ['236',['LK','MK','HK'],'6KKK'],['252',['MK','HK','LK'],'2KKK']]) {
     const s = practice(), reader = new CommandReader(d.policy), input = new Buttons()
     ;[...dir].forEach((n,t)=>reader.set(Number(n),t))
     buttons.forEach((button,i)=>{
@@ -211,6 +261,7 @@ test('chords replace either first edge without delaying single attacks or losing
     assert.equal(s.last.id,id)
     assert.equal(s.actions.length,1)
     assert.equal(s.last.start,0)
+    if (id.endsWith('KKK')) assert.equal(s.drive,6)
     assert.equal(s.frame,buttons.length-1)
   }
   const s=practice(), reader=new CommandReader(d.policy), input=new Buttons()
@@ -221,4 +272,82 @@ test('chords replace either first edge without delaying single attacks or losing
   input.update(['LP','LK'])
   input.press(s,reader,'LK',3)
   assert.equal(s.last.id,'5LP')
+})
+
+test('the first missed teleport tick can still catch a target returning during the active window',()=>{
+  for (const id of ['6KKK','2KKK']) {
+    const s=practice()
+    s.press(id)
+    const first=s.last.contact
+    tick(s,27)
+    const start=s.body.foe
+    s.body.foe+=145
+    tick(s,first+2-s.frame)
+    assert.equal(totals(s.actions,s.frame).hits,0)
+    s.body.foe=start
+    s.tick()
+    assert.equal(s.last.contact,first+3)
+    assert.equal(totals(s.actions,s.frame).hits,1)
+    assert.equal(s.last.end,s.last.move.total+s.last.move.hitstop)
+  }
+})
+
+test('Stellar Ring uses the published reach and keeps its exposed whiff area until recovery ends',()=>{
+  for (const data of versions) for (const facing of [-1,1]) {
+    const move=data.moves['2HP']
+    const b=practice('hit',{},data).body
+    b.facing=facing
+    b.x=0
+    for (const dist of [-.1,.1]) {
+      b.foe=facing*(reach(move)+dist)
+      for (let t=11;t<=15;t++) assert.equal(!!collision(b,'2HP',move,t),dist<0 && t>=12 && t<=14)
+    }
+    for (const tick of [14,15,move.total,move.total+1]) {
+      const {actor}=attackFrame(b,'2HP',move,tick)
+      const whiff=movingHurtboxes({...actor,whiff:true})
+      assert.equal(whiff.length-movingHurtboxes(actor).length,Number(tick>=15 && tick<=move.total))
+    }
+  }
+})
+
+test('two-crest Flare juggles stay airborne on contact and reject grounded or late follow-ups',()=>{
+  for (const data of versions) for (const facing of [-1,1]) {
+    for (const [opener,follow,hits] of [['214HP','6KKK',4],['214PP','2KKK',7]]) {
+      const s=practice('hit',{initialCrests:2},data)
+      s.body.x=-facing*stage.edge
+      s.body.foe=facing*stage.edge
+      s.body.facing=facing
+      s.press(opener)
+      tick(s,s.last.end)
+      s.press(follow)
+      assert.equal(s.last.id,follow)
+      tick(s,s.last.contact-s.frame)
+      assert.ok(s.body.foeLift>0)
+      const freeze=s.body.foeLift
+      tick(s,s.last.stop)
+      assert.equal(s.body.foeLift,freeze)
+      if (follow==='2KKK') {
+        tick(s,s.last.end-s.frame)
+        s.press('236MK')
+        assert.equal(s.last.id,'236MK')
+      }
+      tick(s,s.finish-s.frame)
+      assert.equal(totals(s.actions,s.frame).hits,hits)
+      assert.equal(s.crests,0)
+      assert.equal(s.drive,opener==='214HP'?6:4)
+    }
+    const s=practice('hit',{initialCrests:2},data)
+    s.press('214HP')
+    tick(s,s.last.end)
+    s.press('2KKK')
+    assert.equal(s.notice.kind,'down')
+    tick(s,s.last.juggle.land-data.moves['6KKK'].startup+1-s.frame)
+    s.press('6KKK')
+    assert.equal(s.notice.kind,'down')
+    const down=practice('hit',{},data)
+    down.press('2KKK')
+    tick(down,down.last.end)
+    down.press('236MK')
+    assert.equal(down.notice.kind,'down')
+  }
 })

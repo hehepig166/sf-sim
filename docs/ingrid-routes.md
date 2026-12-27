@@ -50,3 +50,14 @@ Drill 25 is December-only. The October dummy can block after 2MK. A negative tes
 Try **2MK → Drive Rush cancel → 2HP → 236HK → air 214MP**. The heavy launcher enables a new air input on its 76th unfrozen tick on hit. The same opening supports jumping MP and jumping HK → HK. A blocked or missed launcher must recover. The juggle height, follow-up window, release timing and fourth damage event are training estimates. A full juggle system and wall splats remain outside this model.
 
 Shining Sun uses three windows at F11–15, F30–36 and F48–50. Its 400, 500 and 1,000 damage split is estimated. Holding a kick through F30 and F60 with enough crests adds 400 each time on a confirmed hit. Cosmic Ray uses an estimated horizontal beam. Super meter is unlimited. These moves use original stick poses, with no cinematic playback. The [move table](https://sf6-genten.com/character/ingrid) lists aggregate damage, hold levels and active frames. The [versioned reference](../data/ingrid/README.md) documents the input data.
+
+## Two-crest follow-ups
+
+In free practice, select two starting crests and reset. [Newkyu’s guide](https://newkyu.blog.jp/archives/1086321959.html) describes these follow-ups. The route checker also runs them at opposite corners on both patches in both directions. The totals below are from the trainer.
+
+| Opening | Classic input | Hits | Damage |
+| --- | --- | ---: | ---: |
+| Heavy Sun Flare | 214HP → 6KKK | 4 | 2,050 |
+| OD Sun Flare | 214PP → 2KKK → 236MK | 7 | 3,410 |
+
+Press all three kicks as the beam recovers. In the second route the airborne hip strike bounces the opponent, allowing medium Sun Rise after landing. The trainer checks contact against an estimated arc and rejects follow-ups that arrive after the juggle ends. Grounded corner extensions remain unverified.

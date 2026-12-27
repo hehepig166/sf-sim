@@ -270,9 +270,15 @@ export function samplePose({ pose = 'idle', time = 0, progress = 0, crouch = fal
     : pose.startsWith('623') || (pose.length === 3 && pose.endsWith('HP'))
   // The overhead rotates its elbow over the shoulder at full extension.
   const overhand = !isIngrid && pose === '6MP' && progress >= .125 && progress < .6
-  const contact = pose.endsWith('LPLK') || move?.veil ? p.frontFist : pose.endsWith('K') ? frontToe : rearPunch ? p.rearFist : p.frontFist
+  // The detached edge of Stellar Ring can strike beyond the exposed arm.
+  const sweep = isIngrid && pose==='2HP'
+  const ring = sweep && progress>=.4 && progress<.6 ? ingrid.ring : null
+  const contact = sweep ? [ingrid.ring.x+ingrid.ring.radius,ingrid.ring.y]
+    : isIngrid && pose==='2KKK' ? p.hip
+    : pose.endsWith('LPLK') || move?.veil ? p.frontFist
+    : pose.endsWith('K') ? frontToe : rearPunch ? p.rearFist : p.frontFist
   return {
-    ...p, head, collar: [cx,cy], frontShoulder, rearShoulder, frontToe, rearToe, contact,
+    ...p, head, collar: [cx,cy], frontShoulder, rearShoulder, frontToe, rearToe, contact, ring,
     frontElbow: hinge(frontShoulder, p.frontFist, 53, overhand ? -1 : 1),
     rearElbow: hinge(rearShoulder, p.rearFist, 53, 1),
     frontKnee: hinge(p.hip, p.frontAnkle, 66, -1),
@@ -316,6 +322,7 @@ function ink(ctx, ...strokes) {
 export function drawFighter(ctx, {
   x = 0, y = 0, scale = 1, facing = 1, color = '#262622', paper = '#f7f5ed', ...options
 } = {}) {
+  if (options.hidden) return
   const p = samplePose(options)
   if (options.carry) carryPose(p,options.carry,facing)
   ctx.save()
@@ -339,6 +346,16 @@ export function drawFighter(ctx, {
     ctx.globalAlpha *= .75
     ctx.fill()
     ctx.restore()
+  }
+  if (p.ring) {
+    ctx.beginPath()
+    const {x,y,radius,depth} = p.ring
+    const turn = (options.progress-.4)*5
+    ctx.ellipse(x,y,radius,depth,0,-2.65+turn*1.6,.7+turn*1.8)
+    ctx.strokeStyle = '#b87212'
+    ctx.lineWidth = 6
+    ctx.lineCap = 'round'
+    ctx.stroke()
   }
   far(leg, p.frontKnee, p.frontAnkle, p.frontToe)
   far(arm, p.frontShoulder, p.frontElbow, p.frontFist)

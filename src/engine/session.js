@@ -2,6 +2,7 @@ import { probeDefense } from './defense.js'
 import { passiveAction } from './ingrid-actions.js'
 import { cancelWindow, nextWindow, preview, strike } from './timing.js'
 import { supports } from './contact.js'
+import { collision } from './geometry.js'
 import { targetFor } from './targets.js'
 import { stepWorld, project, projectShot } from './spatial.js'
 import { charge, crestBalance, extendCharge, extendSun, withCrests } from './crests.js'
@@ -154,6 +155,17 @@ export class Session {
     }
     if (this.body) {
       stepWorld(this.body,this.actions,this.frame,this.locked)
+      // The predicted contact assumes an idle opponent. After reappearance
+      // the target can leave the strike or move back in on a later tick.
+      const a = this.last
+      if (a?.move.vanish && a.contact===this.frame && a.outcome!=='whiff') {
+        const tick = this.frame-a.start+1
+        if (!collision(this.body,a.id,a.move,tick)) {
+          const miss = tick===a.move.startup+a.move.active-1
+          const contacts = [{index:0,tick:miss ? tick : tick+1,side:this.body.facing,lift:a.caught}]
+          Object.assign(a,strike(this.moves,a.id,a.start,a.press,miss ? 'whiff' : a.outcome,{move:a.move,contacts}))
+        }
+      }
       if (this.last && this.frame <= this.finish) this.path[this.frame] = this.body.snapshot()
     }
     this.recoverDrive()
@@ -315,8 +327,10 @@ export class Session {
         // A grounded throw cannot catch the dummy during stun or wake-up protection.
         if (gap<2) outcome = 'whiff'
       } else if (prev.knockdown && gap < 0 && transition!=='target' && transition!=='cancel') {
-        this.notice = {kind:'down'}
-        return false
+        if (!prev.juggle?.follow.includes(id) || arrival>=prev.juggle.land) {
+          this.notice = {kind:'down'}
+          return false
+        }
       }
       if (gap >= 0 && !move.grab) {
         if (!prev.guard) outcome = 'block'

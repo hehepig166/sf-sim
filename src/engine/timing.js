@@ -1,5 +1,6 @@
 import { actionTick, activeIndex, progressAt } from './track.js'
 import { targetFor } from './targets.js'
+import { withCrests } from './crests.js'
 
 // Zero-based ticks. First active counts toward startup, ends are exclusive.
 const stunBonus = { hit:0, counter:2, punish:4, rush:4, block:0, burnout:4, whiff:0 }
@@ -65,8 +66,12 @@ export function strike(moves, id, start, press = start, outcome = 'hit', options
   final.until = defenderEnd
   const launch = knockdown && move.airRelease ? start+move.airRelease-1+freeze : null
   if (launch) move = {...move,launched:true}
+  // Approximate the end of a limited juggle separately from wake-up.
+  const caught = contacts[0].lift ?? 0
+  const arc = move.juggle ?? (caught || options.airHit ? move.bounce : null)
+  const juggle = knockdown && arc ? {...arc,land:defenderEnd-32} : null
   return {
-    id, move, press, start, release, events, contact:first.frame, outcome, guard,
+    id, move, press, start, release, events, contact:first.frame, outcome, guard, juggle, caught,
     stop:first.stop, knockdown, crumple, advantage, defenderEnd, recovery, end:launch ?? end, launch,
     resume:first.frame+1+(move.projectile ? 0 : first.stop)
   }
@@ -102,10 +107,11 @@ export function nextWindow(prev, moves, id, policy) {
   if (target) return target.window
   if (prev.move.charge) return null
   const next = { ...moves[id], special:id.length > 3 }
-  const deadline = prev.defenderEnd - next.startup
+  const juggle = prev.juggle?.follow.includes(id)
+  const deadline = (juggle ? prev.juggle.land : prev.defenderEnd) - next.startup
   const cancel = cancelWindow(prev, next, policy)
   const w = cancel ?? { kind:'link', open:prev.end-policy.linkBuffer, ready:prev.end, close:deadline }
-  if (prev.knockdown && !cancel) return null
+  if (prev.knockdown && !cancel && !juggle) return null
   if (deadline < w.ready) return null
   return { ...w, close:Math.min(w.close,deadline) }
 }
@@ -115,14 +121,16 @@ export function preview(moves, route, policy) {
   for (const id of route) {
     const prev = actions.at(-1)
     if (!prev) {
-      actions.push(strike(moves,id,0))
+      const move = withCrests(moves[id],policy.initialCrests ?? 0)
+      actions.push(strike(moves,id,0,0,'hit',{move}))
       continue
     }
     const w = nextWindow(prev,moves,id,policy)
     if (!w || w.open > w.close) throw new Error('Check route timing for '+prev.id+' → '+id)
     const press = Math.floor((w.open+w.close)/2)
     const target = targetFor(prev,id,moves,policy)
-    const action = strike(moves,id,Math.max(w.ready,press),press,'hit',{move:target?.move})
+    const airHit = prev.juggle?.follow.includes(id)
+    const action = strike(moves,id,Math.max(w.ready,press),press,'hit',{move:target?.move,airHit})
     if (target) action.target = target.key
     actions.push({...action,transition:w.kind})
   }

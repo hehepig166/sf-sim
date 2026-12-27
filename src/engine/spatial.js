@@ -1,4 +1,4 @@
-import { positionThrow, vanishOffset } from './ingrid-actions.js'
+import { positionThrow, vanishShift } from './ingrid-actions.js'
 import { lastImpact } from './contact.js'
 import { shotBox } from './sun-shot.js'
 import { collision, hurtboxes, overlaps } from './geometry.js'
@@ -27,8 +27,7 @@ function pushAt(impact,frame) {
 
 function advanceRoot(body,id,move,t) {
   if (move.vanish) {
-    const delta = vanishOffset(move,t).x-vanishOffset(move,t-1).x
-    if (delta) body.move(body.facing*delta)
+    if (t===move.invulnerable[1]+1) body.move(body.facing*vanishShift(move,body.gap))
     return
   }
   if (!move.airborneFrames && !move.riseFrames && !move.groundRush) return
@@ -38,7 +37,20 @@ function advanceRoot(body,id,move,t) {
 
 // The launch arc is an approximation. Keep its clock frozen during a
 // follow-up's hitstop so the displayed dummy and the contact probe agree.
-function launchHeight(actions,frame) {
+function launchHeight(actions,frame,impact=lastImpact(actions,frame)) {
+  // A limited juggle begins on the last hit. Hold the incoming height
+  // through freeze, then drop to the floor before an airborne hip bounce.
+  if (impact?.action.juggle || impact?.action.caught) {
+    const {action:a,event:e} = impact
+    const start = e.frame+e.stop
+    if (a.caught && e===a.events[0] && frame<start+5) {
+      return a.caught*Math.min(1,(start+5-frame)/5)
+    }
+    if (!a.juggle || e!==a.events.at(-1) || frame>=a.juggle.land) return 0
+    const rise = start+(a.caught ? 5 : 0)
+    const u = Math.max(0,(frame-rise)/(a.juggle.land-rise))
+    return 4*u*(1-u)*a.juggle.height
+  }
   const launch = actions.findLast(a=>a.launch && a.events.at(-1).frame<=frame)
   if (!launch) return 0
   const start = launch.events.at(-1).frame
@@ -52,10 +64,11 @@ function launchHeight(actions,frame) {
 }
 
 export function stepWorld(body,actions,frame,locked) {
-  body.foeLift = launchHeight(actions,frame)
+  const impact = lastImpact(actions,frame)
+  body.foeLift = launchHeight(actions,frame,impact)
   const actor = actions.findLast(a => a.start <= frame)
   const state = phase(actor,frame)
-  const push = pushAt(lastImpact(actions,frame),frame)
+  const push = pushAt(impact,frame)
   body.step({locked,frozen:state==='hitstop',push,
     rush:state==='rush' ? frame-actor.rush.moveAt : null})
   positionThrow(body,actor,frame)
@@ -112,7 +125,7 @@ export function project(body,actions,frame,start,id,move) {
     if (index<0 || contacts.at(-1)?.index===index) continue
     future.foeLift = launchHeight(actions,f)
     const hit = collision(future,id,move,t)
-    if (hit) contacts.push(hit)
+    if (hit) contacts.push(future.foeLift && actions.at(-1)?.juggle ? {...hit,lift:future.foeLift} : hit)
   }
   return {landing,contacts}
 }
