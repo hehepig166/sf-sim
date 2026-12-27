@@ -58,7 +58,26 @@ The **In practice** filter selects 53 of 73 reference entries. Both snapshots us
 
 Eight drills exercise the controls and three target branches. The four grounded routes above have published damage comparisons. Run `node scripts/trace.js 3 2026-12-17 --character=ingrid --boxes` for a per-tick trace of the three-jab route. Frames in the isolated move preview start at 1 and exclude hitstop. The live session starts at 0 and includes hitstop.
 
-The pose sampler places joints each tick. The engine uses those positions and a reach limit to estimate strike rectangles. The preview and practice stage share the geometry functions. The gallery provides visual references. No gallery animations or game collision assets are embedded. The game build, pushback, contact height, launch arcs, exact multi-hit intervals for bursts, and projectile release and pause positions still need independent verification.
+The pose sampler places joints each tick. The engine uses those positions and a reach limit to estimate attack shapes. The preview and practice stage share the geometry functions. The gallery provides visual references. No gallery animations or game collision assets are embedded. The game build, pushback, contact height, launch arcs, exact multi-hit intervals for bursts, and projectile release and pause positions still need independent verification.
+
+## Checking Sun Flare and Solar Burst
+
+The [Sun Flare comparison](https://note.com/takukakugamer/n/n948d77e482b2?hl=en) groups the attacks by reach and hit count. Medium preserves crests. Heavy spends up to two. OD starts one level higher and costs two Drive bars. These are the four resulting grounded attacks.
+
+| Input and available crests | Hits | Reported reach | Trainer check |
+|---|---:|---|---|
+| MP with any count or HP with zero | 1 | Just short of round start | Misses at 450 units |
+| HP with one or OD with zero | 2 | Slightly past round start | Hits at 450, misses at 600 |
+| HP with at least two or OD with one | 3 | Full screen | Hits at 984, corner to corner |
+| OD with at least two | 4 | Full screen | Hits at 984, corner to corner |
+
+[Compare the previous and revised trainer at the first active frame](beam-check.png). The images show the same inputs, spacing and camera scale. To check the poses in the trainer, open **Move list**, search for `214HP` or `214PP`, select a crest count and use the frame arrows. The air preview uses a neutral jump with the input on jump frame 17.
+
+The [air move guide](https://note.com/maytan0412/n/ne756d622e2f0) describes a downward angle of roughly 30°. The practice stage, move inspector and collision test use the same strip from the casting hand or the midpoint of both hands. A short air beam can expire before the floor. The longer ones end at the floor. Overlap with the strip’s enclosing rectangle alone does not cause a hit.
+
+The pinned tables have no numerical laser reach. The [beam settings](../src/engine/beams.js) use estimates for the two shorter ranges (2.75 and 3.35 distance units), the round opening (3.0), beam thickness and angle. The trainer still resets to close spacing for drills. Both snapshots use these estimates and [original joint targets](../src/motion/flare.js). The December change to the first active frame’s width remains unmeasured.
+
+## Charge and air timing
 
 Holding grounded light punch through charge frames 23, 85 and 131 extends the charge. The full sequence awards crests on 42, 88, 134 and 182. A short charge instead awards one on 47. Heavy casts spend the first crest on frame 2 and a second at first activity. Replays derive the balance from those events. At four crests the trainer caps the count and omits the extra Drive gain.
 

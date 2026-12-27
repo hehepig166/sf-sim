@@ -43,7 +43,7 @@ export function progressAt(move,t) {
     return Math.min(1,.6+.4*(t-recovery)/duration)
   }
   if (hits) {
-    if (move.burst) return .4+.2*(t-startup)/active
+    if (move.beam) return .4+.2*(t-startup)/active
     const second = hits[1].startup
     return t<second ? .4+.15*(t-startup)/(second-startup) : .55+.05*(t-second)/hits[1].active
   }

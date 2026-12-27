@@ -5,7 +5,7 @@ import { stage } from '../engine/movement.js'
 import { riseOffset, activeIndex } from '../engine/track.js'
 import { withCrests } from '../engine/crests.js'
 import { drawFighter, samplePose } from '../motion/index.js'
-import { outline, grabbedDummy, defenseColor } from './stage.js'
+import { drawBeam, outline, grabbedDummy, defenseColor } from './stage.js'
 import { icon } from './icons.js'
 import { language, t } from './i18n.js'
 import { notation } from './notation.js'
@@ -51,7 +51,12 @@ export function inspectFrame({id,move},tick,movement) {
   if (move.riseFrames) root.x = riseOffset(id,move,tick).x
   if (move.airborne) {
     root.toLand = duration-tick+1
-    if (move.hover) root.toLand = Math.min(25,(move.charge ? 38 : duration)-tick+1)
+    // Example cast on neutral jump frame 17. Hold the starting height
+    // during the same stall used by the live movement clock.
+    if (move.beam) {
+      const remaining = movement.jumpPrep+movement.jumpAir-(17-1)
+      root.toLand = remaining-Math.max(0,tick-1-move.hover)
+    } else if (move.hover) root.toLand = Math.min(25,38-tick+1)
     const u = Math.max(0,root.toLand)/(movement.jumpAir+1)
     root.y = 4*u*(1-u)*movement.jumpHeight*stage.unit
   }
@@ -79,14 +84,15 @@ function paint(canvas,sample) {
   const ctx = canvas.getContext('2d')
   const {width,height} = canvas
   const moving = sample.dummy || actor.move.riseFrames || actor.move.sunShot || actor.move.vanish || actor.move.impact
-  const scale = Math.min(width/(moving ? 650 : 490),height/(actor.move.airborne ? 565 : moving ? 465 : 342))
+  const scale = Math.min(width/(actor.move.beam ? 730 : moving ? 650 : 490),height/(actor.move.airborne ? 565 : moving ? 465 : 342))
   const floor = height*.94
   ctx.clearRect(0,0,width,height)
-  const origin = actor.move.passive && actor.move.vanish ? .68 : actor.move.vanish ? .20
+  const origin = actor.move.beam ? .20 : actor.move.passive && actor.move.vanish ? .68 : actor.move.vanish ? .20
     : sample.dummy && actor.move.backThrow ? .60 : moving ? .26 : .36
   ctx.setTransform(scale,0,0,scale,width*origin,floor)
   ctx.fillStyle='#d2d3cf'
   ctx.fillRect(-500,0,1400,2)
+  drawBeam(ctx,attacks)
   if (sample.dummy) drawFighter(ctx,{...sample.dummy,color:'#c43d22'})
   drawFighter(ctx,{...actor,time:0,color:'#222320'})
   outline(ctx,body,'#717480')
@@ -164,6 +170,13 @@ function facts(row,model) {
   if (model?.move.grab) {
     entries.total = cn ? '挥空总帧' : 'Whiff total'
     entries.recovery = cn ? '挥空收招' : 'Whiff rec.'
+  }
+  const beam = model?.move.beam
+  if (beam) {
+    const length = beam.full ? (cn ? '全屏' : 'Full screen')
+      : beam.tier===1 ? (cn ? '短' : 'Short') : (cn ? '中' : 'Extended')
+    const range = beam.angle ? (cn ? '向下约' : 'Down ~')+beam.angle+'°' : length
+    row = {...row,range}
   }
   const fields = Object.entries(entries).map(([k,label])=>`<div><dt>${t(label)}</dt><dd>${format(k,row[k])}</dd></div>`)
   const badge = model ? t('In practice') : t('Data only')

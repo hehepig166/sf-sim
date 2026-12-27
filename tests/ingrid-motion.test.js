@@ -121,7 +121,8 @@ test('casting uses distinct cues for charge, horizontal shots, rising shots and 
   const stock = sample('214LP',.5)
   assert.ok(stock.frontFist[1] < stock.head[1] && stock.rearFist[1] < stock.head[1])
   assert.ok(sample('236HP',.4).contact[1] < sample('236LP',.4).contact[1])
-  assert.ok(sample('214MP',.4).rearFist[0] > 135)
+  const point = sample('214MP',.4)
+  assert.ok(point.frontFist[0] > 135 && point.rearFist[0] < point.hip[0])
   const air = sample('214MP',.4,{airborne:true})
   assert.ok(air.frontAnkle[1] < -30 && air.rearAnkle[1] < -30)
 })
@@ -192,7 +193,7 @@ test('vanishing kicks leave and regain the floor on their move windows', () => {
   assert.ok(sample('4KKK',.38).head[0] < sample('idle',0).head[0])
 })
 
-test('parry holds a steady guard and OD Sun Flare extends both hands farther', () => {
+test('parry holds a steady guard and unstocked OD Sun Flare raises a knee and casts with both hands', () => {
   const brace = sample('MPMK',.4)
   assert.deepEqual(brace,sample('MPMK',.6,{time:2}))
   assert.ok(brace.frontFist[1] < brace.head[1])
@@ -200,8 +201,7 @@ test('parry holds a steady guard and OD Sun Flare extends both hands farther', (
   for (const airborne of [false,true]) {
     const od = sample('214PP',.4,{airborne})
     const normal = sample('214MP',.4,{airborne})
-    assert.ok(od.frontFist[0] > normal.frontFist[0])
-    assert.ok(od.rearFist[0] > normal.rearFist[0])
-    assert.ok(od.hip[1] > normal.hip[1])
+    assert.ok(od.frontFist[0] > 80 && od.rearFist[0] > 80)
+    assert.ok(od.frontAnkle[1] < normal.frontAnkle[1]-30)
   }
 })

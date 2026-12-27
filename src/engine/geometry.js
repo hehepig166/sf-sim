@@ -1,6 +1,7 @@
 // Original practice geometry, in world units. y is negative above the floor.
 // A contact is an overlap of a live strike and a vulnerable region. Pushboxes
 // constrain position independently. No coordinates depend on canvas dimensions.
+import { beamShape, beamOverlaps } from './beams.js'
 import { vanishOffset } from './ingrid-actions.js'
 import { shotBox } from './sun-shot.js'
 import { samplePose } from '../motion/index.js'
@@ -9,6 +10,7 @@ import { activeIndex, progressAt, riseOffset } from './track.js'
 
 const box = (left,top,right,bottom) => ({left,top,right,bottom})
 export const overlaps = (a,b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+  && (!a.beam || beamOverlaps(a,b)) && (!b.beam || beamOverlaps(b,a))
 const worldBox = (x,y,dir,left,top,right,bottom) => dir===1
   ? box(x+left,y+top,x+right,y+bottom) : box(x-right,y+top,x-left,y+bottom)
 const guard = 64
@@ -32,7 +34,7 @@ function approach(pose,progress) {
     const u = Math.max(0,Math.min(1,(progress-.15)/.17,(.86-progress)/.23))
     return (move.step ?? 54)*u*u*(3-2*u)
   }
-  if (move.grab || move.passive || move.vanish || move.veil || move.airborne || move.projectile || move.charge || move.burst) return 0
+  if (move.grab || move.passive || move.vanish || move.veil || move.airborne || move.projectile || move.charge || move.beam) return 0
   const [tip] = samplePose({...pose,progress:.4,moveTick:move.startup}).contact
   // Keep the tip near the measured front edge without moving the stance
   // toward an opponent. This offset is identical on contact and whiff.
@@ -70,8 +72,13 @@ export function attackFrame(body,id,move,t,progress=progressAt(move,t)) {
     attacks.push({...at(28,-185,limit,-75),grab:true})
     return {actor,attacks,index}
   }
-  if (move.burst) {
-    attacks.push(at(Math.min(72,tip-45),height-46,limit,height+(move.airborne ? 196 : 46)))
+  if (move.beam) {
+    const wall = stage.edge+guard-x*facing
+    // Airborne rays finish at the floor or their length limit. The body
+    // boundary is invisible and would truncate a descending ray in midair.
+    const end = move.airborne ? limit : move.beam.full ? wall : Math.min(limit,wall)
+    const strip = beamShape(actor,joints,end)
+    if (strip) attacks.push(strip)
     return {actor,attacks,index}
   }
   const edge = Math.min(tip+8,limit)
@@ -113,7 +120,7 @@ export function movingHurtboxes(actor,move=actor.move,t=actor.moveTick,airStrike
 export function collision(body,id,move,t,defender) {
   // The observed jump-in advantage bounds contact with a standing dummy.
   // A swing higher up can still reach an airborne target.
-  if (move.airborne && !move.burst && !defender && body.toLand>move.hitstun-move.landingRecovery-move.hitRange[0]) return
+  if (move.airborne && !move.beam && !defender && body.toLand>move.hitstun-move.landingRecovery-move.hitRange[0]) return
   const {attacks,index} = attackFrame(body,id,move,t)
   const side = Math.sign(body.foe-body.x) || body.facing
   const crossUp = side!==body.facing

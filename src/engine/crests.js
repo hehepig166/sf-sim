@@ -1,3 +1,5 @@
+import { beamProfile } from './beams.js'
+
 // Crest count is derived from action ticks so seeking a replay is reversible.
 // Frame numbers follow the pinned FAT charge notes, inclusive from 1.
 const holdToExtend = [23,85,131]
@@ -50,9 +52,10 @@ function flare(row,cost,airborne=false) {
   const parts = typeof row.damage==='number' ? [row.damage] : expand(row.damage.match(/\((.+)\)/)[1])
   const stops = expand(row.hitstop)
   const blockStuns = expand(String(row.blockstun).split(' ')[0])
-  const range = [1.76,2.06,2.34][cost]
+  // OD starts one level higher. Equivalent strengths share a profile.
+  const profile = beamProfile(1+cost+Number(row.driveGain<0),airborne)
   const move = {
-    name:row.name,burst:true,cost,range,startup,active,recovery,total,block,
+    name:row.name,cost,...profile,startup,active,recovery,total,block,
     driveCost:row.driveGain<0 ? -row.driveGain/10000 : 0,
     knockdown:parseInt(String(row.hit).split('+')[1]),hit:null,starterPenalty:30,
     damage:parts.reduce((a,b)=>a+b),hitstop:stops[0]

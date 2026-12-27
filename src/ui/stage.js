@@ -57,10 +57,47 @@ export function cameraFor(width,height,p) {
   return {scale,center:width/2-camera*scale,floor:height*.85}
 }
 
+function traceBeam(ctx,beam) {
+  const [first,...rest] = beam.path
+  ctx.beginPath()
+  ctx.moveTo(...first)
+  for (const point of rest) ctx.lineTo(...point)
+  ctx.closePath()
+}
+
+// Both views and the collision overlay trace the same clipped outline.
+export function drawBeam(ctx,attacks) {
+  const beam = attacks[0]?.beam
+  if (!beam) return
+  ctx.save()
+  traceBeam(ctx,beam)
+  ctx.fillStyle = '#ffbd4f70'
+  ctx.fill()
+  ctx.strokeStyle = '#56391a'
+  ctx.lineWidth = 3
+  ctx.lineJoin = 'round'
+  ctx.stroke()
+  ctx.clip()
+  ctx.beginPath()
+  ctx.moveTo(beam.start,beam.height)
+  const [end] = beam.path[1]
+  ctx.lineTo(end,beam.height+(end-beam.start)*beam.slope)
+  ctx.strokeStyle = '#fffdf5'
+  ctx.lineWidth = 6
+  ctx.stroke()
+  ctx.restore()
+}
+
 export function outline(ctx,rect,color) {
   ctx.strokeStyle = color
   ctx.fillStyle = color+'20'
   ctx.lineWidth = 1.6
+  if (rect.beam) {
+    traceBeam(ctx,rect.beam)
+    ctx.fill()
+    ctx.stroke()
+    return
+  }
   const w = rect.right-rect.left, h = rect.bottom-rect.top
   ctx.fillRect(rect.left,rect.top,w,h)
   ctx.strokeRect(rect.left,rect.top,w,h)
@@ -159,6 +196,7 @@ export function makeStage(canvas,invalidate=()=>{}) {
     const foot = player.move?.impact ? player.x+player.facing*samplePose(player).rearAnkle[0] : player.x
     shadow(ctx,foot,112+player.y*.21)
     shadow(ctx,p.foe,112+foe.y*.21)
+    drawBeam(ctx,shape.attacks)
     drawFighter(ctx,{...foe,time:time+.53,color:'#c43d22'})
     drawFighter(ctx,{...player,time,color:'#222320'})
     if (p.character==='ingrid') {
@@ -182,16 +220,6 @@ export function makeStage(canvas,invalidate=()=>{}) {
       ctx.beginPath()
       ctx.arc(cx,-131,17*(1-ease((frame-a.contact)/5)),0,2*Math.PI)
       ctx.fill()
-    }
-    if (a?.move.burst && shape.attacks.length) {
-      const rect = shape.attacks[0]
-      ctx.beginPath()
-      ctx.ellipse((rect.left+rect.right)/2,(rect.top+rect.bottom)/2,(rect.right-rect.left)/2,(rect.bottom-rect.top)*.43,0,0,2*Math.PI)
-      ctx.fillStyle = '#26282424'
-      ctx.fill()
-      ctx.lineWidth = 4
-      ctx.strokeStyle = '#232420'
-      ctx.stroke()
     }
     if (boxes && jab) for (const rect of jab.attacks) outline(ctx,rect,'#c4431e')
     if (boxes) drawBoxes(ctx,p,player,a?.move.sunShot ? [] : shape.attacks,foe,struck && hit===a && age<=0)

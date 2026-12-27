@@ -1,5 +1,6 @@
 // Original stick-figure poses. A narrow base and an open lead hand distinguish
 // this stance. Heights and travel through the world belong to the engine.
+import { flarePose } from './flare.js'
 import { ease, interpolate, sequence, target } from './rig.js'
 
 export function guard(low, time) {
@@ -104,26 +105,14 @@ const gather = target([-11,-108], 6, [35,-145], [-47,-159], [46,-9], [-59,-9])
 const open = target([0,-117], -3, [95,-178], [-99,-169], [46,-9], [-59,-9])
 const charge = target([-3,-128], -5, [69,-268], [-80,-267], [46,-9], [-45,-14,.39])
 
-function cast(pose, t, ready, inAir) {
-  // Lift the hands for a stock, cast one-handed for a shot, or extend both
-  // arms for a blast. Air casts retain the jump tuck throughout.
+function cast(pose, t, ready, inAir, move) {
   const air = p => inAir ? {...p, frontAnkle:ready.frontAnkle, rearAnkle:ready.rearAnkle} : p
   if (pose === '214LP') return sequence(t, [[0,ready], [.19,air(gather)],
     [.46,air(charge)], [.75,air(charge)], [.88,air(open)], [1,ready]])
-  if (pose === '214PP') {
-    const press = target([0,-90], 12, [55,-145], [9,-104], [65,-18,.52], [-59,-9])
-    const drive = target([48,-85], 37, [191,-142], [174,-104], [94,-9], [-46,-25,.76], 6)
-    const push = target([54,-80], 38, [197,-130], [178,-109], [94,-9], [-41,-26,.83], 6)
-    if (inAir && t>.6) return interpolate(air(push),ready,ease((t-.6)/.4))
-    return sequence(t, [[0,ready], [.14,air(draw)], [.25,air(press)], [.4,air(drive)],
-      [.6,air(push)], [.76,air(cushion)], [1,ready]])
-  }
-  const blast = pose.startsWith('214')
-  const heavy = pose.endsWith('HP')
-  const hand = blast ? [177,-132] : heavy ? [130,-239] : [151,-136]
-  const other = blast ? [151,-110] : pose === '236MP' ? [-51,-137] : [-8,-168]
-  const hip = blast ? [33,-93] : [21,-111]
-  const release = target(hip, blast ? 32 : 21, hand, other, [77,-9], [-60,-13,.35], 10)
+  if (pose.startsWith('214')) return flarePose(t,ready,inAir,move?.beam?.tier ?? (pose==='214PP' ? 2 : 1))
+  const hand = pose.endsWith('HP') ? [130,-239] : [151,-136]
+  const other = pose === '236MP' ? [-51,-137] : [-8,-168]
+  const release = target([21,-111], 21, hand, other, [77,-9], [-60,-13,.35], 10)
   return strike(t, ready, [air(release),air(gather)])
 }
 
@@ -260,6 +249,6 @@ export function sample(pose, t, guard, direction, {move,moveTick,inAir,followUp}
   if (Object.hasOwn(followUps,move?.target)) return strike(t,ready,followUps[move.target])
   if (pose === '5MK' && followUp) return strike(t,ready,[heel,chamber])
   if (pose.startsWith('236') && pose.endsWith('K')) return rise(pose,t,ready,move,moveTick)
-  if (pose.startsWith('214') || pose.startsWith('236')) return cast(pose,t,ready,inAir)
+  if (pose.startsWith('214') || pose.startsWith('236')) return cast(pose,t,ready,inAir,move)
   return Object.hasOwn(strikes,pose) ? strike(t,ready,strikes[pose]) : ready
 }
