@@ -32,7 +32,7 @@ export function ingridActions(reference) {
     '4KKK':{name:retreat.name,vanish:true,passive:true,travel:-1.74,invulnerable:[13,26],
       startup:retreat.startup,active:14,recovery:retreat.recovery,total:retreat.total},
     '6KKK':vanish('6KKK',[21,46],48),
-    '2KKK':{...vanish('2KKK',[20,48],186),bounce:{follow:['236MK'],height:94}}
+    '2KKK':{...vanish('2KKK',[20,48],186),freeOnly:true,bounce:{height:94}}
   }
 }
 

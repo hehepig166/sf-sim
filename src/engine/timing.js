@@ -1,5 +1,6 @@
 import { actionTick, activeIndex, progressAt } from './track.js'
 import { throwDuration as captureTime } from './throws.js'
+import { canJuggle, launchArc } from './juggle.js'
 import { targetFor } from './targets.js'
 import { withCrests } from './crests.js'
 
@@ -29,7 +30,7 @@ export function strike(moves, id, start, press = start, outcome = 'hit', options
   const contacts = options.contacts ?? windows.map((hit,index) => ({
     index, tick:hit.startup+(options.flight ?? 0)
   }))
-  for (const {index,tick,side,crossUp} of contacts) {
+  for (const {index,tick,side,crossUp,lift} of contacts) {
     const hit = windows[index]
     const frame = start+tick-1+freeze
     const late = tick-move.startup+1 >= move.lateActiveFrom
@@ -38,7 +39,8 @@ export function strike(moves, id, start, press = start, outcome = 'hit', options
     const activeEnd = start+hit.startup-1+(hit.active ?? 1)+freeze
     const stun = guard ? hit.blockstun : hit.hitstun
     const damage = late ? move.lateDamage : hit.damage
-    events.push({frame,stop,activeEnd,damage,side,crossUp,until:stun == null ? null : frame+stop+stun+bonus})
+    events.push({frame,stop,activeEnd,damage,side,crossUp,
+      ...(lift ? {lift,elapsed:tick-contacts[0].tick} : {}),until:stun == null ? null : frame+stop+stun+bonus})
   }
   // A confirmed heavy or OD launcher adds a fourth damage component.
   // Its exact sub-frame is unlisted. Use a follow-through after the last
@@ -78,8 +80,7 @@ export function strike(moves, id, start, press = start, outcome = 'hit', options
   if (launch) move = {...move,launched:true}
   // Approximate the end of a limited juggle separately from wake-up.
   const caught = contacts[0].lift ?? 0
-  const arc = move.juggle ?? (caught || options.airHit ? move.bounce : null)
-  const juggle = knockdown && arc ? {...arc,land:defenderEnd-32} : null
+  const juggle = knockdown ? launchArc(move,contacts,defenderEnd,options.juggleCount) : null
   return {
     id, move, press, start, release, events, contact:first.frame, outcome, guard, juggle, caught,
     stop:first.stop, knockdown, crumple, advantage:adjusted, defenderEnd, recovery, end:launch ?? end, launch,
@@ -118,7 +119,7 @@ export function nextWindow(prev, moves, id, policy) {
   if (prev.move.charge) return null
   if (moves[id].grab) return null
   const next = { ...moves[id], special:id.length > 3 }
-  const juggle = prev.juggle?.follow.includes(id)
+  const juggle = canJuggle(prev.juggle,next)
   const deadline = (juggle ? prev.juggle.land : prev.defenderEnd) - next.startup
   const cancel = cancelWindow(prev, next, policy)
   const w = cancel ?? { kind:'link', open:prev.end-policy.linkBuffer, ready:prev.end, close:deadline }
@@ -140,8 +141,8 @@ export function preview(moves, route, policy) {
     if (!w || w.open > w.close) throw new Error('Check route timing for '+prev.id+' → '+id)
     const press = Math.floor((w.open+w.close)/2)
     const target = targetFor(prev,id,moves,policy)
-    const airHit = prev.juggle?.follow.includes(id)
-    const action = strike(moves,id,Math.max(w.ready,press),press,'hit',{move:target?.move,airHit})
+    const action = strike(moves,id,Math.max(w.ready,press),press,'hit',{
+      move:target?.move,juggleCount:prev.juggle?.count})
     if (target) action.target = target.key
     actions.push({...action,transition:w.kind})
   }

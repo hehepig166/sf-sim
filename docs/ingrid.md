@@ -73,7 +73,7 @@ These values are **trainer outputs** at minimum starting distance (148), rounded
 | --- | ---: | ---: | ---: | ---: |
 | Light Sun Rise | 267 | 39 | 383 | 155 |
 | Medium Sun Rise | 510 | 261 | 408 | 159 |
-| Heavy Sun Rise without a follow-up | 413 | 266 | 312 | 164 |
+| Heavy Sun Rise without a follow-up | 413 | 266 | 311 | 164 |
 | OD Sun Rise | 432 | 229 | 388 | 185 |
 | Forward + three kicks | 295 | 0 | 443 | 148 |
 | Down + three kicks | 314 | 37 | 462 | 185 |

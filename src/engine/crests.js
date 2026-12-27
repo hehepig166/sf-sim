@@ -1,3 +1,4 @@
+import { juggleData } from './juggle.js'
 import { beamProfile } from './beams.js'
 
 // Crest count is derived from action ticks so seeking a replay is reversible.
@@ -74,17 +75,18 @@ function flare(row,cost,airborne=false) {
     knockdown:parseInt(String(row.hit).split('+')[1]),hit:null,starterPenalty:30,
     damage:parts.reduce((a,b)=>a+b),hitstop:stops[0]
   }
-  // Only the grounded, full-screen Flare tiers launch into these links.
-  if (!airborne && profile.beam.full) {
-    move.juggle = profile.beam.tier===4
-      ? {follow:['6KKK','2KKK'],height:154}
-      : {follow:['6KKK'],height:132}
-  }
+  move.juggleData = juggleData(row)
+  // Heights, horizontal carry and the grounded part of knockdown are
+  // estimates. A wall stops the carry without pushing the caster back.
+  const tier = profile.beam.tier
   if (airborne) {
+    move.arc = {height:[0,72,82,114,148][tier],carry:tier===4 ? .70 : 1.55,grounded:30}
     const [,forward,neutral=forward] = /^(\d+)(?:\((\d+)\))?/.exec(row.recovery)
     Object.assign(move,{airborne,hover:8,landingRecovery:+forward,neutralRecovery:+neutral,
       blockstun:parseInt(row.blockstun),recovery:null,starterPenalty:cost===2 ? 30 : 20})
-  }
+  } else if (tier>1) {
+    move.arc = {height:[0,0,86,132,154][tier],carry:tier===2 ? 2.5 : 1.93,grounded:tier===2 ? 38 : 32}
+  } else move.bounce = {height:70,carry:1.4}
   if (parts.length>1) {
     move.hits=parts.map((damage,i) => {
       const from = Math.floor(i*active/parts.length)

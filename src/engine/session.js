@@ -4,6 +4,7 @@ import { cancelWindow, nextWindow, preview, strike } from './timing.js'
 import { supports } from './contact.js'
 import { collision } from './geometry.js'
 import { targetFor } from './targets.js'
+import { canJuggle } from './juggle.js'
 import { shotButtons } from './sun-shot.js'
 import { stepWorld, project, projectShot, shotFlight } from './spatial.js'
 import { charge, crestBalance, extendCharge, extendSun, withCrests } from './crests.js'
@@ -105,6 +106,7 @@ export class Session {
     this.driveBeforeRecovery = undefined
     this.startCrests = initial
     this.actions = []
+    this.pending = null
     this.path = []
     this.frame = 0
     this.demo = false
@@ -159,7 +161,14 @@ export class Session {
 
   direction(dir) {
     if (!this.body || this.demo) return
-    if (this.body.set(dir,this.locked)) this.rush()
+    if (this.body.set(dir,this.locked)) {
+      // A forward double tap at the end of recovery can buffer a dash.
+      const a = this.last
+      if (a && !a.launch && !a.move.airborne && !a.rush && !this.specialWindow &&
+          this.frame>=a.end-this.policy.linkBuffer) {
+        this.pending = {at:this.last.end,dash:true}
+      } else this.rush()
+    }
     // Back can arrive on either side of the light-button chord. Both throws
     // share startup and reach. Keep the original press and collision result.
     const a = this.last
@@ -222,6 +231,12 @@ export class Session {
       }
       if (this.last && this.frame <= this.finish) this.path[this.frame] = this.body.snapshot()
     }
+    if (this.pending && this.pending.at===this.frame) {
+      const {dash,input,held,strength} = this.pending
+      this.pending = null
+      if (dash) this.body.beginDash(true)
+      else this.press(input,held,strength)
+    }
     this.recoverDrive()
     if (!this.last) return
     // A projectile can land after a later action has already missed.
@@ -245,6 +260,15 @@ export class Session {
     if (input === 'DR') return this.rush()
     this.notice = null
     const body = this.body
+    // Resolve a buffered button in the state where it will actually start.
+    // At the end of a launcher the same input switches from ground to air.
+    const launch = this.last?.launch
+    const dash = body?.dash
+    const ready = dash ? this.frame+dash.length-dash.age+1 : launch
+    if (ready>this.frame && ready-this.frame<=this.policy.linkBuffer && ready<=this.finish) {
+      this.pending = {at:ready,input,held,strength}
+      return
+    }
     if (body?.locked && !body.airborne && !(body.pose === 'land' && this.last?.move.airborne)) return
     if (body?.airborne && ['HPHK','LPLK','4LPLK','MPMK','4KKK','6KKK','2KKK','22K','22KK'].includes(input)) return
     const airCast = body?.airborne && this.moves[input]?.air
@@ -272,6 +296,7 @@ export class Session {
     if (prev && this.frame <= prev.start) return
     const expected = this.expected, w = this.window
     const accepted = this.execute(id,held,strength)
+    if (accepted) this.pending = null
     if (!this.route.length || this.result?.kind === 'success') return
     if (!accepted && id !== expected) return
     const mismatch = this.actions.findIndex((a,i) => a.id !== this.route[i])
@@ -300,12 +325,17 @@ export class Session {
     let outcome = this.opening
     if (prev) {
       if (prev.launch && frame>=prev.launch && move.airborne) {
-        transition = 'cancel'
+        transition = 'air'
       } else if (prev.rush) {
-        if (frame < prev.rush.ready-policy.linkBuffer) return false
+        // Preserve the follow-up through the freeze and mandatory dash
+        // ticks. The input can queue as soon as the cancel is committed.
+        if (frame<=prev.rush.press || move.parry) return false
         start = Math.max(frame,prev.rush.ready)
-        transition = 'rush'
-        enhanced = id.length === 3 && !move.veil
+        if (start<prev.rush.end) {
+          transition = 'rush'
+          enhanced = id.length === 3 && !move.veil
+          if (enhanced) move = {...move,rushCarry:Math.max(2,10-(start-prev.rush.moveAt)*.23)}
+        }
       } else {
         const c = target?.window ?? cancelWindow(prev,{...move,special:!move.grab && !move.parry && (id.length>3 || !!move.veil)},policy,frame)
         if (c && frame >= c.open && frame <= c.close) {
@@ -315,7 +345,7 @@ export class Session {
           start = Math.max(frame,prev.end)
           transition = 'link'
         } else {
-          const link = prev.juggle?.follow.includes(id) && nextWindow(prev,moves,id,policy)
+          const link = canJuggle(prev.juggle,move) && nextWindow(prev,moves,id,policy)
           this.notice = link ? {kind:'early',frames:link.open-frame}
             : {kind:'recovering',frames:prev.end-frame}
           return false
@@ -397,18 +427,17 @@ export class Session {
         // A grounded throw cannot catch the dummy during stun or wake-up protection.
         if (gap!=null && gap<2) outcome = 'whiff'
       } else if (prev.knockdown && gap!=null && gap < 0 && transition!=='target' && transition!=='cancel') {
-        if (!prev.juggle?.follow.includes(id) || arrival>=prev.juggle.land) {
+        const allowed = canJuggle(prev.juggle,move,options.contacts?.[0].index,enhanced)
+        if (allowed && arrival<prev.juggle.land) {
+          options.juggleCount = prev.juggle.count
+        } else {
+          // The attacker recovered, so the move can still come out and miss.
+          outcome = 'whiff'
           if (prev.move.beam && !prev.move.airborne && !prev.move.super && move.vanish) {
-            // The player has recovered. Execute the teleport even if the
-            // dummy will already be down by the time the attack arrives.
-            outcome = 'whiff'
-            this.notice = !prev.juggle ? {kind:id==='2KKK' ? 'beamDown' : 'beamCrests'}
-              : !prev.juggle.follow.includes(id) ? {kind:'beamForward'}
+            this.notice = !prev.move.beam.full ? {kind:id==='2KKK' ? 'beamDown' : 'beamCrests'}
+              : !allowed ? {kind:'beamForward'}
               : {kind:'late',frames:arrival-prev.juggle.land+1}
-          } else {
-            this.notice = {kind:'down'}
-            return false
-          }
+          } else this.notice = {kind:'down'}
         }
       }
       if (gap!=null && gap >= 0 && !move.grab) {
@@ -417,7 +446,7 @@ export class Session {
       }
     }
     const action = strike(moves,id,start,frame,outcome,options)
-    if (outcome==='whiff' && move.vanish && prev?.knockdown) {
+    if (outcome==='whiff' && prev?.knockdown) {
       action.missReason = this.notice
       action.defenderEnd = prev.defenderEnd
     }

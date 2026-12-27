@@ -82,7 +82,8 @@ function setup() {
   const drill = drills[choice]
   lastStats = null
   const crests = free ? initialCrests : drill.crests ?? initialCrests
-  const movement = free && resetGap ? {...data.movement,spawn:resetGap} : data.movement
+  const movement = free && resetGap ? {...data.movement,...(resetGap==='corner'
+    ? {corner:true} : {spawn:Number(resetGap)})} : data.movement
   session = new Session(data.moves, free ? [] : drill.route, {...policy,initialCrests:crests,driveMode,jab:free && data.character==='Ingrid' && dummyJab}, $('condition').value, movement)
   $('crests').hidden = data.character!=='Ingrid'
   $('guided').setAttribute('aria-pressed', !free)
@@ -131,7 +132,7 @@ function demoInputs() {
   historyFrame = session.frame
 }
 
-const labels = {cancel:'Special cancel',link:'Link',target:'Target combo',chain:'Light chain',rush:'Drive Rush'}
+const labels = {air:'Air follow-up',cancel:'Special cancel',link:'Link',target:'Target combo',chain:'Light chain',rush:'Drive Rush'}
 function feedback() {
   const { result, demo } = session
   const name = id => t(data.moves[id]?.name ?? 'unsupported move')
@@ -184,17 +185,24 @@ function render() {
   const open = c && frame >= c.open && frame <= c.close
   const cut = a?.transition && actions[actions.indexOf(a)-1].end - a.start
   // Use the same buffered link window for the prompt and the input check.
-  const follow = a?.juggle && (free ? a.juggle.follow.at(-1) : session.route[actions.indexOf(a)+1])
+  const hint = a?.move.beam?.full && !a.move.airborne ? (a.juggle?.count===0 ? '2KKK' : '6KKK')
+    : a?.move.bounce && a.move.vanish ? '236MK' : null
+  const follow = a?.juggle && (free ? hint : session.route[actions.indexOf(a)+1])
   const link = follow && frame>=a.events.at(-1).frame && nextWindow(a,data.moves,follow,policy)
   const cue = link && frame<=link.close
   const arrow = free && cue && follow.endsWith('KKK')
     ? follow==='2KKK' ? '↓ ' : position.facing===1 ? '→ ' : '← ' : ''
-  const cancel = cue ? arrow+(frame<link.open ? t('Link in {}f',link.open-frame) : t('Link now · {}f',link.close-frame+1))
+  const airOpen = a?.launch-policy.linkBuffer
+  const air = a?.launch && frame>=a.events.at(-1).frame &&
+    frame<=a.juggle.land-data.moves['214MP'].air.startup
+  const cancel = air ? (frame<airOpen ? t('Air beam in {}f',airOpen-frame) : t('Air beam now'))
+    : a?.transition==='rush' && frame<a.start ? t('Drive Rush · queued {}',moveLabel(a.move))
+    : cue ? arrow+(frame<link.open ? t('Link in {}f',link.open-frame) : t('Link now · {}f',link.close-frame+1))
     : open ? t('Cancel open · {}f',c.close-frame+1)
     : a?.rush && frame < a.rush.end ? t('Drive cancel · −3 bars')
     : a?.transition && frame < a.start+32 ? t(labels[a.transition])+(cut > 0 ? ' · '+t('{}f skipped',cut) : '') : ''
   write('cancel',cancel)
-  $('cancel').classList.toggle('open',!!open || !!cue && frame>=link.open)
+  $('cancel').classList.toggle('open',!!open || !!cue && frame>=link.open || !!air && frame>=airOpen)
   if (lastStats !== hits+'/'+damage) {
     lastStats = hits+'/'+damage
     $('hits').innerHTML = hits ? '<b>'+hits+' '+t(hits===1?'HIT':'HITS')+'</b>'+damage+' '+t('DMG') : ''
@@ -337,7 +345,7 @@ function options() {
   $('reset-gap').value = String(resetGap ?? 0)
   $('reset-gap').disabled = !free
   $('reset-gap').onchange = e => {
-    resetGap = Number(e.target.value)
+    resetGap = e.target.value==='0' ? null : e.target.value
     setup()
     dialog.close()
   }

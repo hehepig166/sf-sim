@@ -104,6 +104,7 @@ export function settings(index, data) {
       <option value="0">${cn?'近距离':'Close'}</option>
       <option value="410">${cn?'中距离':'Mid-range'}</option>
       <option value="750">${cn?'远距离':'Far'}</option>
+      <option value="corner">${cn?'墙角':'Corner'}</option>
     </select></label>
     <label>${cn?'斗气恢复':'Drive recovery'}<select id="drive-mode">
       <option value="refill">${cn?'连段结束自动补满':'Refill after combo'}</option>

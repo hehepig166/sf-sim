@@ -28,8 +28,8 @@ export class Movement {
     this.character = rates.character
     this.dir = 5
     const spawn = rates.spawn ?? stage.spawn
-    this.x = -spawn/2
-    this.foe = spawn/2
+    this.foe = rates.corner ? stage.edge : spawn/2
+    this.x = this.foe-spawn
     this.y = 0
     this.facing = 1
     this.time = 0
@@ -67,13 +67,15 @@ export class Movement {
     if (!doubled) return false
     const forward = horizontal(dir) === this.facing
     if (locked) return forward
-    if (!this.locked) {
-      const {dashForward,dashBack,dashForwardDistance,dashBackDistance} = this.rates
-      this.dash = { age:0, length:forward ? dashForward : dashBack,
-        dx:horizontal(dir)*stage.unit*(forward ? dashForwardDistance : dashBackDistance) }
-      this.heading = forward ? 1 : -1
-    }
+    if (!this.locked) this.beginDash(forward)
     return false
+  }
+
+  beginDash(forward) {
+    const {dashForward,dashBack,dashForwardDistance,dashBackDistance} = this.rates
+    this.heading = forward ? 1 : -1
+    this.dash = {age:0,length:forward ? dashForward : dashBack,
+      dx:this.facing*this.heading*stage.unit*(forward ? dashForwardDistance : dashBackDistance)}
   }
 
   move(dx, push = 0) {

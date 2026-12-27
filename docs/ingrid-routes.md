@@ -47,7 +47,23 @@ Drill 25 is December-only. The October dummy can block after 2MK. A negative tes
 
 ## Free practice
 
-Try **2MK → Drive Rush cancel → 2HP → 236HK → air 214MP**. The heavy launcher enables a new air input on its 76th unfrozen tick on hit. The same opening supports jumping MP and jumping HK → HK. A blocked or missed launcher must recover. The juggle height, follow-up window, release timing and fourth damage event are training estimates. A full juggle system and wall splats remain outside this model.
+Select **Free practice** and **Normal hit**. Set the distance and starting crests in **Training settings**. The arrows below separate actions. For 66, tap forward twice. For an air beam, finish the quarter circle with the punch while Ingrid is still in the air.
+
+| Reset | Crests | Inputs | Trainer hits |
+| --- | ---: | --- | ---: |
+| Close | 0 | 2MP → Drive Rush cancel → 2HP → 236HK → air 214MP | 7 |
+| Corner | 0 | 214PP → 236MK | 4 |
+| Close | 1 | 214PP → 66 → 236MK | 5 |
+| Close | 2 | 214PP → 66 → 236HK → air 214MP | 9 |
+| Corner | 1 | 236HK → air 214HP → 236MK | 8 |
+
+**Drive Rush cancel.** After crouching medium punch connects, release down and press both mediums or Shift at neutral or forward. Double-forward also works during the cancel window. The next normal can be entered while the screen freezes. Press down + heavy punch and look for **Drive Rush · queued**. Finish 236HK on the heavy punch contact. Heavy Sun Rise counts as two scaling steps for the next attack. [The seven-hit result](ingrid-air-beam.png) matches [Takukaku’s 2,623 damage route](https://takukakugamer.com/sf6-ingrid-combo/). Crouching medium kick also starts this route on the December snapshot.
+
+**Heavy Sun Rise.** The first air action is on unfrozen frame 77 on hit. Start the motion during recovery and finish it at **Air beam now**. The last four recovery ticks accept an early button. The zero-crest medium beam works here. Light punch is a crest charge. A blocked or missed launcher gives no air action. [Shoryu](https://shoryu.site/character/ingrid) and [FAT](../data/ingrid/README.md) supply the timing used here. See [the one-frame source disagreement](ingrid-system.md#practice-model-and-limits).
+
+**Beam into Sun Rise.** [The corner and one-crest examples](https://pachi-mea.com/sf6-wiki/11275/) and [Newkyu’s two-crest example](https://newkyu.blog.jp/archives/1086380776.html) use different distances. The wall limits horizontal carry. In open space the zero-crest OD beam pushes the target out of the close follow-up. Buffer 66 in the last four recovery ticks for the dash routes, then finish the kick command as the dash ends. At long range, use the teleport routes below.
+
+Run `node --test tests/ingrid-links.test.js` for both snapshots and facings. The tests check each contact against the recorded positions and include early, late, blocked and out-of-range attempts. Flight paths, carry, the fourth kick contact and exact buffer boundaries are estimates. These checks cover selected launchers and follow-ups. Wall splats and full juggle behavior across the roster remain open.
 
 Shining Sun uses three windows at F11–15, F30–36 and F48–50. Its 400, 500 and 1,000 damage split is estimated. Holding a kick through F30 and F60 with enough crests adds 400 each time on a confirmed hit. Cosmic Ray uses an estimated horizontal beam. Super meter is unlimited. These moves use original stick poses, with no cinematic playback. The [move table](https://sf6-genten.com/character/ingrid) lists aggregate damage, hold levels and active frames. The [versioned reference](../data/ingrid/README.md) documents the input data.
 
@@ -62,4 +78,4 @@ Select **Heavy beam into forward teleport** or **OD beam into hip drop** at the 
 
 After the beam hits, wait for **Link now** and press the direction with all three kicks. The trainer accepts forward teleport at F58–70 after heavy and down teleport at F62–78 after OD, measured from the beam input at F0. These windows include the four-tick input buffer and use [estimated landing times](ingrid-system.md#practice-model-and-limits). On a grounded starter, [Shoryu](https://shoryu.site/character/ingrid) also lists one-crest OD as a three-hit beam with a forward teleport follow-up.
 
-Pressing early leaves the beam in recovery. If the player has recovered and the dummy has already landed by the first active frame, the teleport still comes out and misses. In the second route the airborne hip strike bounces the opponent, allowing medium Sun Rise after landing. The trainer checks contact against an estimated arc and rejects follow-ups that arrive after the juggle ends. Grounded corner extensions remain unverified.
+Pressing early leaves the beam in recovery. If the player has recovered and the dummy has already landed by the first active frame, the teleport still comes out and misses. In the second route the airborne hip strike bounces the opponent, allowing medium Sun Rise after landing. The trainer checks contact against an estimated arc and rejects follow-ups that arrive after the juggle ends. The corner checks above cover beam follow-ups. Longer extensions still need measurements.

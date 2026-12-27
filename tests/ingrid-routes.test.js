@@ -90,7 +90,7 @@ test('Drive Rush enables the heavy launcher into a second air attack or a descen
     at(s,s.last.rush.ready,'2HP')
     at(s,s.last.contact+2,'236HK')
     assert.equal(s.last.outcome,'hit')
-    assert.equal(actionTick(s.last,s.last.launch),76)
+    assert.equal(actionTick(s.last,s.last.launch),77)
     at(s,s.last.launch,follow)
     assert.ok(s.last.move.airborne)
     assert.equal(s.last.outcome,'hit')

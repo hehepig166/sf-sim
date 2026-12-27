@@ -1,3 +1,4 @@
+import { juggleData } from './juggle.js'
 import { beamProfile } from './beams.js'
 
 // Expand the pinned multi-hit notation into one-based windows. The fourth
@@ -18,7 +19,8 @@ function rise(row,heavy) {
     total:row.total,recovery:row.total-end-c+1,hitstop:stops[0],block:row.block,
     knockdown:parseInt(row.hit.split('+')[1]),starterPenalty:heavy ? 20 : 0,
     driveCost:heavy ? 0 : -row.driveGain/10000,finisher:last,
-    ...(heavy ? {riseFrames:[50,78],landingRecovery:16,airRelease:76} : {groundRush:[14,34]})
+    ...(heavy ? {riseFrames:[50,78],landingRecovery:16,airRelease:77,arc:{height:174,grounded:20},
+      scalingSteps:row.scaling?.includes('Combo (2 hits)') ? 2 : 1} : {groundRush:[14,34]})
   }
 }
 
@@ -81,9 +83,10 @@ export function extendIngrid(moves,reference,version) {
   // Keep derived rules outside the two immutable source snapshots.
   for (const [id,m] of Object.entries(moves)) {
     const row = rows.get(id)
+    if (row?.juggleLimit!=null) moves[id] = {...m,juggleData:juggleData(row)}
     if (!row?.cancels?.split(' ').some(c=>c==='su3' || c==='su')) continue
     const superConfirm = parseInt(row.confirm) || m.confirm
-    moves[id] = {...m,superConfirm,levelOneCancel:row.cancels.split(' ').includes('su')}
+    moves[id] = {...moves[id],superConfirm,levelOneCancel:row.cancels.split(' ').includes('su')}
     if (m.shots) for (const shot of Object.values(m.shots)) shot.superConfirm = superConfirm
   }
   const upper = moves['4HP'].targets['4HP~HP']

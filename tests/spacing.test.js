@@ -84,7 +84,7 @@ test('a late jumping medium kick switches the guard side before landing',()=>{
 const spacing = [
   // move, hit carry, block carry, hit gap, block gap
   ['236LK',267,39,383,155], ['236MK',510,261,408,159],
-  ['236HK',413,266,312,164], ['236KK',432,229,388,185],
+  ['236HK',413,266,311,164], ['236KK',432,229,388,185],
   ['6KKK',295,0,443,148], ['2KKK',314,37,462,185]
 ]
 

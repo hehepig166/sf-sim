@@ -36,7 +36,13 @@ function pushAt(body,impact,frame) {
   const {action,event} = impact
   const elapsed = frame-event.frame-event.stop-1
   if (elapsed<0 || event!==action.events.at(-1)) return 0
-  if (action.move.spacing && (action.guard || action.knockdown) && !action.juggle) {
+  if (action.juggle?.carry) {
+    const duration = Math.min(28,action.juggle.land-event.frame-event.stop-1)
+    if (elapsed>=duration) return 0
+    const delta = action.juggle.carry*stage.unit*(2*(duration-elapsed)-1)/duration**2
+    return event.side*Math.min(delta,stage.edge-event.side*body.foe)
+  }
+  if (action.move.spacing && (action.guard || action.knockdown) && (!action.juggle || action.launch)) {
     return spacingPush(body,action,event,elapsed)
   }
   if (elapsed>=weights.length) return 0
@@ -46,6 +52,8 @@ function pushAt(body,impact,frame) {
 }
 
 function advanceRoot(body,id,move,t,connected) {
+  // Rush normals keep a short taper of momentum. The profile is estimated.
+  if (move.rushCarry && t<=8) body.move(body.facing*move.rushCarry*(9-t)/8)
   if (move.vanish) {
     if (t===move.invulnerable[1]+1) body.move(body.facing*vanishShift(move,body.gap))
     return
@@ -62,27 +70,17 @@ function advanceRoot(body,id,move,t,connected) {
 function launchHeight(actions,frame,impact=lastImpact(actions,frame)) {
   // A limited juggle begins on the last hit. Hold the incoming height
   // through freeze, then drop to the floor before an airborne hip bounce.
-  if (impact?.action.juggle || impact?.action.caught) {
+  if (impact?.event.lift || impact?.action.juggle || (impact?.action.caught && !impact.action.launch)) {
     const {action:a,event:e} = impact
     const start = e.frame+e.stop
-    if (a.caught && e===a.events[0] && frame<start+5) {
-      return a.caught*Math.min(1,(start+5-frame)/5)
-    }
+    const fall = e.lift ? Math.max(1,5-e.elapsed) : 0
+    if (frame<start+fall && fall) return e.lift*Math.min(1,(start+fall-frame)/fall)
     if (!a.juggle || e!==a.events.at(-1) || frame>=a.juggle.land) return 0
-    const rise = start+(a.caught ? 5 : 0)
+    const rise = start+fall
     const u = Math.max(0,(frame-rise)/(a.juggle.land-rise))
     return 4*u*(1-u)*a.juggle.height
   }
-  const launch = actions.findLast(a=>a.launch && a.events.at(-1).frame<=frame)
-  if (!launch) return 0
-  const start = launch.events.at(-1).frame
-  let time = frame
-  for (const a of actions) {
-    if (a.start<start || a.move.projectile) continue
-    for (const e of a.events) time -= Math.max(0,Math.min(e.stop,frame-e.frame))
-  }
-  const u = Math.min(1,(time-start)/(launch.launch+26-start))
-  return 4*u*(1-u)*174
+  return 0
 }
 
 export function stepWorld(body,actions,frame,locked) {
@@ -94,7 +92,7 @@ export function stepWorld(body,actions,frame,locked) {
   // A buffered action can start on the release tick. Finish the capture
   // first, so its new facing also applies to the first walk or jump.
   positionThrow(body,impact?.action,frame)
-  body.step({locked,frozen:state==='hitstop',push,
+  body.step({locked:locked || actor?.launch===frame,frozen:state==='hitstop',push,
     rush:state==='rush' ? frame-actor.rush.moveAt : null})
   if (actor?.launch===frame) {
     // Enter the ordinary air input path on the first actionable tick.
@@ -172,9 +170,12 @@ export function project(body,actions,frame,start,id,move) {
     }
     const index = activeIndex(move,t)
     if (index<0 || contacts.at(-1)?.index===index) continue
-    future.foeLift = launchHeight(actions,f)
+    const first = contacts[0]
+    // Once a strike takes over the flight, advance from its catch height
+    // on unfrozen ticks, just as live playback does after the first stop.
+    future.foeLift = first?.lift ? first.lift*Math.max(0,1-(t-first.tick)/5) : launchHeight(actions,f)
     const hit = collision(future,id,move,t)
-    if (hit) contacts.push(future.foeLift && actions.at(-1)?.juggle ? {...hit,lift:future.foeLift} : hit)
+    if (hit) contacts.push(future.foeLift ? {...hit,lift:future.foeLift} : hit)
   }
   return {landing,contacts}
 }

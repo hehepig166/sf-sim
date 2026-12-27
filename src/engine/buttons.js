@@ -50,7 +50,10 @@ export class Buttons {
         if (shot && s.last?.holdButtons) this.shot = s.last
       }
     }
-    if (button==='DR') return attack(button)
+    if (button==='DR') {
+      this.first = null
+      return attack(button)
+    }
     const throwInput = s.moves.LPLK && ['LP','LK','LPLK'].includes(button)
     if (!ingrid && !throwInput) {
       if ((button==='MP' && this.down.includes('MK')) || (button==='MK' && this.down.includes('MP'))) return attack('DR')

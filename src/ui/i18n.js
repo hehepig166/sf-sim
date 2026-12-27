@@ -23,6 +23,8 @@ const zh = {
   'Sun Flare into Cosmic Ray':'太阳耀斑接宇宙射线','OD Sun Shot into Cosmic Ray':'OD 太阳弹接宇宙射线',
   'OD Sun Rise into Cosmic Ray':'OD 日升踢接宇宙射线','Low kick into Sun Flare':'下中脚接太阳耀斑',
   'Heavy beam into forward teleport':'重激光接前瞬移','OD beam into hip drop':'OD 激光接下瞬移',
+  'Air beam in {}f':'{} 帧后可接空中光束','Air beam now':'现在接空中光束','Air follow-up':'空中追击',
+  'Drive Rush · queued {}':'绿冲 · 已输入{}',
   'Link in {}f':'{} 帧后目押','Link now · {}f':'现在目押 · 剩 {} 帧',
   'Down teleport needs OD with 2 crests':'下瞬移需接在 2 枚纹章的 OD 激光后',
   'Need 2 crests for heavy or 1 for OD':'重激光需 2 枚纹章，OD 需 1 枚',

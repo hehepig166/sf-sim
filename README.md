@@ -51,6 +51,7 @@ Blue, yellow and red mean light, medium and heavy. Follow arrows in sequence and
 - For **Sun Shot**, choose **Training settings → Free practice distance → Mid-range** or **Far**. Roll **↓ ↘ → + punch**. Hold light or medium through frame 17 for faster travel after the pause. Tap heavy to make the shot fall or hold it through frame 15 to keep it high. Close range can cause immediate contact.
 - For OD Sun Shot, light + medium pauses closer, light + heavy pauses farther out and medium + heavy travels high. Hold both for the same startup time. A regular and an OD shot can be on screen together. Compare [the trajectories](docs/ingrid.md#checking-sun-shot) in **Move list → 236PP**. Two kicks give OD Sun Rise.
 - **236236K** performs Shining Sun. Hold the kick for 30 or 60 frames with crests for extra damage. **236236P** performs Cosmic Ray. Super meter is unlimited for these training routes.
+- In Free practice try **2MP → Drive Rush cancel → 2HP → 236HK → air 214MP**. Release down for the cancel, then press down + heavy punch during the freeze. Finish **↓ ↙ ← + medium punch** at **Air beam now** after the launcher hits. For **OD Sun Flare → medium Sun Rise** with zero crests, choose **Training settings → Free practice distance → Corner**. See [tested follow-ups and timing](docs/ingrid-routes.md#free-practice).
 - For a first drill choose **Low kick into Sun Rise**. Cancel crouching medium kick into **↓ ↘ → + medium kick**. Press **B** to inspect contact in practice. See [the reference comparison and model limits](docs/ingrid.md).
 
 ## Scope and evidence
