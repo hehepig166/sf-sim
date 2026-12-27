@@ -29,7 +29,7 @@ export class CommandReader {
     if (end.frame <= this.used || frame-end.frame > (uppercut ? uppercutGrace : buttonGrace)) return false
     // Measure the first transition from the last held tick. Neutral gaps count.
     if (uppercut) return steps.slice(1).every((c,i) => c.frame-(i === 0 ? steps[i].last : steps[i].frame) <= uppercutGrace)
-    return end.frame-steps[0].last <= motionSpan
+    return end.frame-steps[0].last <= motionSpan*(pattern.length>3 ? 2 : 1)
   }
 
   press(button, frame) {
@@ -44,6 +44,7 @@ export class CommandReader {
     if (!motion && this.policy.commandNormals.includes(String(dir)+button)) return String(dir)+button
     if (!motion) return (dir < 4 ? '2' : '5') + button
     this.used = frame
+    if (motion==='236236') return motion+button[1]
     return motion==='22' ? '22K' : motion + button
   }
 }

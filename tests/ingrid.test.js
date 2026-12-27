@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { characterData } from '../src/characters.js'
 import { CommandReader } from '../src/engine/input.js'
-import { totals } from '../src/engine/contact.js'
+import { checkRoute } from '../scripts/check-ingrid-routes.js'
+import { totals, contacts } from '../src/engine/contact.js'
 import { Session } from '../src/engine/session.js'
 import { collision } from '../src/engine/geometry.js'
 import { actionTick } from '../src/engine/track.js'
@@ -42,16 +43,25 @@ test('the two command readers keep character-specific motions and direction butt
   }
 })
 
-test('all eight routes replay on both patches with each contact still inside the displayed boxes', () => {
+test('all published drills work through physical inputs on both sides and replay with matching contacts', () => {
   for (const date of dates) {
     const d = load('ingrid',date)
-    const results = [[3,1460],[3,1700],[5,1470],[5,1470],[2,1500],[2,1300],[2,1500],[2,1600]]
+    const results = [[3,1460],[3,1700],[5,1470],[5,1470],[2,1500],[2,1300],[2,1500],[2,1600],
+      [3,1800],[2,1600],[2,1700],[5,1470],[5,1370],[6,2180],[4,2140],[5,2480],
+      [3,1930],[4,2560],[5,2300],[4,2000],[4,3930],[4,4600],[4,3900],[5,2630],[2,1220]]
+    assert.equal(d.drills.length,date===dates[0]?24:25)
     for (const [i,{route}] of d.drills.entries()) {
       const s = new Session(d.moves,route,d.policy,'hit',d.movement)
       s.playDemo()
       const [hits,damage] = results[i]
       assert.deepEqual(totals(s.actions,s.finish),{hits,damage},route.join(' '))
-      for (const a of s.actions) for (const e of a.events) {
+      for (const dir of [-1,1]) assert.deepEqual(checkRoute(d,route,dir),{hits,damage},route.join(' '))
+      for (const [index,a] of s.actions.entries()) for (const e of contacts(s.actions,index)) {
+        if (e.linked) {
+          assert.equal(e.damage,a.move.finisher)
+          assert.equal(e.frame,a.events.at(-2).frame+a.events.at(-2).stop+2)
+          continue
+        }
         const p = s.path[e.frame]
         assert.equal(p.character,'ingrid')
         assert.ok(collision(p,a.id,a.move,actionTick(a,e.frame)),a.id+' at '+e.frame)
@@ -201,7 +211,7 @@ test('the indexed measurements distinguish data-only rows and every inspectable 
           }
         }
       }
-      assert.equal(count,53)
+      assert.equal(count,59)
     }
   } finally { setLanguage('en') }
 })

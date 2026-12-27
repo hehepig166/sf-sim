@@ -68,6 +68,12 @@ const followUps = {
 const high = target([17,-129], -18, [54,-207], [-89,-132], [112,-201,-.75], [-18,-9])
 const heel = target([48,-132], -38, [46,-208], [-65,-119], [168,-174,-.14], [26,-9])
 
+// After MP the weight is already forward. Carry it onto the support foot,
+// raise the heel before contact and finish below the initial strike.
+const heelLoad = target([21,-111],6,[101,-165],[-37,-135],[68,-47,.84],[-42,-9])
+const heelPeak = target([41,-130],-33,[64,-212],[-81,-159],[132,-218,-.78],[5,-9])
+const heelEnd = target([54,-117],-31,[67,-205],[-54,-122],[177,-124,.12],[26,-9])
+
 // Weight transfers to the trailing foot as the lead heel steps out. Lift
 // that heel only while its partner can carry the stance. Leave kicks alone.
 function step(a, b, t) {
@@ -110,6 +116,16 @@ function cast(pose, t, ready, inAir, move) {
   if (pose === '214LP') return sequence(t, [[0,ready], [.19,air(gather)],
     [.46,air(charge)], [.75,air(charge)], [.88,air(open)], [1,ready]])
   if (pose.startsWith('214')) return flarePose(t,ready,inAir,move?.beam?.tier ?? (pose==='214PP' ? 2 : 1))
+  if (move?.super) {
+    const focus = target([4,-94],13,[100,-186],[81,-132],[70,-9],[-59,-9])
+    return sequence(t,[[0,ready],[.17,charge],[.29,open],[.4,focus],[.6,focus],[.76,cushion],[1,ready]])
+  }
+  if (move?.shotId) {
+    const high = move.shotId==='236HP'
+    const press = target([26,-105],26,high ? [129,-231] : [151,-139],
+      high ? [111,-204] : [135,-117],[77,-9],[-57,-15,.38],8)
+    return strike(t,ready,[press,draw])
+  }
   const hand = pose.endsWith('HP') ? [130,-239] : [151,-136]
   const other = pose === '236MP' ? [-51,-137] : [-8,-168]
   const release = target([21,-111], 21, hand, other, [77,-9], [-60,-13,.35], 10)
@@ -124,7 +140,29 @@ const riseStart = target([31,-128], -23, [41,-188], [-85,-129], [145,-179,-.5], 
 const rising = {...riseStart, rearAnkle:[-18,-19,.55]}
 const vertical = target([24,-113], -35, [30,-155], [-98,-123], [77,-228,-.95], [-41,-68,1])
 const tuck = target([6,-112], -8, [76,-171], [-38,-128], [77,-73,.7], [-42,-58,1])
+const pivot = target([5,-105],-9,[41,-172],[-69,-169],[21,-53,.88],[-31,-9],-12)
+const odFirst = target([33,-101],-15,[85,-161],[-40,-100],[161,-104,.12],[-23,-9])
+const odSecond = target([48,-114],-14,[80,-208],[-57,-169],[173,-142,-.3],[3,-9])
+const odHigh = target([14,-133],-29,[29,-159],[-117,-162],[83,-239,-.7],[-15,-9])
 function rise(pose, t, ready, move, tick) {
+  if (move?.super===1) {
+    return sequence(tick,[[1,ready],[6,coil],[11,drive],[15,drive],[22,turn],[27,chamber],
+      [30,heel],[36,heel],[41,cushion],[45,chamber],[48,rising],[50,rising],
+      [62,vertical],[77,tuck],[95,spring],[103,cushion],[move.total,ready]])
+  }
+  if (move?.groundRush) {
+    // The advancing kicks fold between windows. Plant the support foot
+    // through the high finish and lower the knee before returning to guard.
+    return sequence(tick,[[1,ready],[7,coil],[14,odFirst],[18,odFirst],[21,chamber],
+      [23,odSecond],[26,odSecond],[31,cushion],[34,riseStart],[35,riseStart],
+      [40,odHigh],[46,chamber],[50,planted],[move.total,ready]])
+  }
+  if (pose==='236HK' && move?.riseFrames) {
+    if (move.launched && tick>=60) return sequence(tick,[[60,vertical],[69,tuck],[76,jump(1)]])
+    return sequence(tick,[[1,ready],[11,draw],[20,chamber],[27,drive],[29,drive],
+      [32,chamber],[34,heel],[35,heel],[41,coil],[46,chamber],[50,rising],
+      [53,rising],[60,vertical],[69,tuck],[78,spring],[82,cushion],[move.total,ready]])
+  }
   const first = pose === '236LK' ? riseStart : drive
   if (!move?.riseFrames || tick == null) {
     return sequence(t, [[0,ready], [.16,chamber], [.4,first], [.56,rising], [.65,vertical],
@@ -134,10 +172,11 @@ function rise(pose, t, ready, move, tick) {
   const start = move.startup
   const flight = (tick-up)/(last+1-up)
   if (tick < start) return sequence(tick/start, [[0,ready], [.51,chamber], [1,first]])
-  if (tick < up) {
-    const second = move.hits?.[1]?.startup
-    const extra = second && second < up ? [[second,heel]] : []
-    return sequence(tick, [[start,first], ...extra, [up-4,chamber], [up,riseStart]])
+  if (tick < up && pose==='236MK') {
+    // Separate the first kick, pivot and second lift using the move clock.
+    // A held leg through this entire gap looks like the foot is sliding.
+    return sequence(tick,[[start,drive],[17,drive],[21,chamber],[25,pivot],[29,wind],
+      [32,chamber],[up-1,riseStart]])
   }
   if (tick <= last) return sequence(flight, [[0,rising], [.26,vertical], [.62,tuck], [1,spring]])
   const landing = (tick-last-1)/move.landingRecovery
@@ -244,10 +283,16 @@ export function sample(pose, t, guard, direction, {move,moveTick,inAir,followUp}
     return sequence(t, [[0,ready],[.4,openPalm],[.6,openPalm],[.71,brace],[1,ready]])
   }
   if (pose === 'MPMK') return sequence(t, [[0,ready], [.4,brace], [.6,brace], [.76,planted], [1,ready]])
+  if (move?.airTarget) {
+    const snap = target([18,-113],-26,[61,-187],[-70,-131],[142,-98,.3],[-59,-68,.95])
+    const drop = target([28,-96],-17,[78,-149],[-41,-104],[137,-44,.54],[-66,-93,.84])
+    return sequence(moveTick,[[1,turn],[5,tuck],[8,snap],[10,snap],[11,turn],[13,drop],[16,drop],[22,ready]])
+  }
   if (pose === '5HK') return sequence(t, [[0,ready], [.18,chamber], [.4,high],
     [.55,heel], [.6,heel], [.8,chamber], [1,ready]])
   if (Object.hasOwn(followUps,move?.target)) return strike(t,ready,followUps[move.target])
-  if (pose === '5MK' && followUp) return strike(t,ready,[heel,chamber])
+  if (pose === '5MK' && followUp) return sequence(t,[[0,ready],[.16,heelLoad],[.33,heelPeak],
+    [.4,heel],[.6,heelEnd],[.74,chamber],[.86,planted],[1,ready]])
   if (pose.startsWith('236') && pose.endsWith('K')) return rise(pose,t,ready,move,moveTick)
   if (pose.startsWith('214') || pose.startsWith('236')) return cast(pose,t,ready,inAir,move)
   return Object.hasOwn(strikes,pose) ? strike(t,ready,strikes[pose]) : ready

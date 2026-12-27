@@ -9,6 +9,10 @@ function combined(keys,dir,reader,tick) {
   if (both('H')) return 'HPHK'
   if (both('M')) return 'MPMK'
   if (keys.filter(k=>k.endsWith('K')).length===3 && [2,4,6].includes(dir)) return dir+'KKK'
+  if (reader.matches('236',tick,false)) {
+    if (keys.every(k=>k.endsWith('K')) && !reader.matches('236236',tick,false)) return '236KK'
+    if (keys.every(k=>k.endsWith('P')) && !reader.matches('236236',tick,false)) return '236PP'
+  }
   if (keys.filter(k=>k.endsWith('K')).length===2 && reader.matches('22',tick,false)) return '22KK'
   if (keys.filter(k=>k.endsWith('P')).length>1 && reader.matches('214',tick,false)) return '214PP'
 }
@@ -30,13 +34,13 @@ export class Buttons {
   press(s,reader,button,tick) {
     const dir = reader.changes.at(-1)?.dir ?? 5
     const ingrid = !!s.moves.HPHK
-    const attack = id => {
+    const attack = (id,strength) => {
       const window = id==='MPMK' && s.specialWindow
       const cancel = window && s.frame>=window.open && s.frame<=window.close
       if (id==='DR' || (id==='MPMK' && (!ingrid || cancel))) {
         if (![5,6].includes(dir)) s.notice = {kind:'release'}
         else s.press('DR')
-      } else s.press(id,id==='214LP'||id==='MPMK')
+      } else s.press(id,id==='214LP'||id==='MPMK'||id==='236236K',strength)
     }
     if (button==='DR') return attack(button)
     if (!ingrid) {
@@ -61,8 +65,9 @@ export class Buttons {
         this.first = null
         const currentDir = s.body?.dir
         Object.assign(s,prior.state)
-        if (chord==='214PP' || chord==='22KK') reader.used = tick
-        attack(chord)
+        if (['214PP','236PP','236KK','22KK'].includes(chord)) reader.used = tick
+        const strength = keys.includes('LP') ? (keys.includes('MP') ? 'L' : 'M') : 'H'
+        attack(chord,strength)
         for (let t=prior.tick;t<tick;t++) s.tick()
         if (currentDir!=null && currentDir!==s.body.dir) s.direction(currentDir)
         return

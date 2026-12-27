@@ -32,6 +32,12 @@ for (const item of document.querySelectorAll('[data-icon]')) item.outerHTML = ic
 
 let index, data, session, reader, controls, drills, policy
 let initialCrests = 0, dummyJab = false, disposeInspector
+const driveKey = 'sf-sim.driveMode'
+let driveMode = 'refill'
+try {
+  const saved = localStorage.getItem(driveKey)
+  if (['manual','gradual','refill','infinite'].includes(saved)) driveMode = saved
+} catch {}
 const characterKey = 'sf-sim.character'
 let choice = 0, free = true, paused = false
 const clock = new FrameClock()
@@ -75,7 +81,7 @@ function reset() {
 function setup() {
   const drill = drills[choice]
   lastStats = null
-  session = new Session(data.moves, free ? [] : drill.route, {...policy,initialCrests,jab:free && data.character==='Ingrid' && dummyJab}, $('condition').value, data.movement)
+  session = new Session(data.moves, free ? [] : drill.route, {...policy,initialCrests,driveMode,jab:free && data.character==='Ingrid' && dummyJab}, $('condition').value, data.movement)
   $('crests').hidden = data.character!=='Ingrid'
   $('guided').setAttribute('aria-pressed', !free)
   $('free').setAttribute('aria-pressed', free)
@@ -88,6 +94,7 @@ function showDrill() {
   const drill = drills[choice]
   write('number',pad(choice+1)+' / '+pad(drills.length))
   $('title').textContent = t(drill.title)
+  $('drill').replaceChildren(...drills.map((item,i)=>new Option(pad(i+1)+' · '+t(item.title),i,false,i===choice)))
   $('steps').innerHTML = drill.route.map((id,n) => {
     const m = data.moves[id]
     return '<li title="'+t(m.name)+'">'+notation(id)+'<small>'+(n ? '' : t('{}f startup',m.startup))+'</small></li>'
@@ -112,9 +119,11 @@ function demoInputs() {
     if (t > historyFrame && t <= session.frame) meter.push(d,buttons,t)
   }
   for (const {id,press} of session.actions) {
-    const directions = [...id.slice(0,-2)].map(Number)
+    const directions = [...id.match(/^\d+/)[0]].map(Number)
+    const keys = id.match(/[LMH]?[PK]/g)
+    const buttons = keys.map((key,i)=>key.length===2 ? key : (i ? 'M' : 'L')+key)
     directions.slice(0,-1).forEach((d,n) => record(d,[],press-2*(directions.length-1-n)))
-    record(directions.at(-1),[id.slice(-2)],press)
+    record(directions.at(-1),buttons,press)
     record(5,[],press+2)
   }
   historyFrame = session.frame
@@ -243,7 +252,9 @@ function loop() {
   sync()
   const advanced = tick !== paintedTick
   if (advanced) render()
-  if (advanced || repaint) {
+  // Coalesce a resize with the next tick while running. Paused inspectors
+  // still need to present a resize or box toggle without advancing play.
+  if (advanced || (repaint && (paused || dialog.open))) {
     draw(session,reduced ? 0 : tick/FPS,boxes)
     paintedTick = tick
     repaint = false
@@ -312,6 +323,13 @@ function options() {
       setup()
       dialog.close()
     }
+  }
+  $('drive-mode').value = driveMode
+  $('drive-mode').onchange = e => {
+    driveMode = session.driveMode = e.target.value
+    try { localStorage.setItem(driveKey,driveMode) } catch {}
+    if (driveMode==='refill' || driveMode==='infinite') session.recoverDrive()
+    render()
   }
   $('boxes').checked = boxes
   $('boxes').onchange = e => { boxes = e.target.checked; repaint = true }
@@ -387,7 +405,8 @@ function connect() {
       sync(stamp)
       inputs.update(buttons)
       const hold = session.last?.move.parry ? ['MP','MK'] : ['LP']
-      if (session.last?.held && !hold.every(b=>buttons.includes(b))) session.last.held = false
+      const holding = session.last?.sunLevels ? buttons.some(b=>b.endsWith('K')) : hold.every(b=>buttons.includes(b))
+      if (session.last?.held && !holding) session.last.held = false
       if (session.demo && buttons.length) reset()
       if (!session.demo) {
         meter.push(value,buttons,tick)
@@ -415,6 +434,7 @@ function connect() {
   $('condition').onchange = e => { e.target.blur(); setup() }
   $('guided').onclick = () => { free = false; setup() }
   $('free').onclick = () => { free = true; setup() }
+  $('drill').onchange = e => { choice = Number(e.target.value); e.target.blur(); setup() }
   $('prev').onclick = () => { choice = (choice+drills.length-1)%drills.length; setup() }
   $('next').onclick = () => { choice = (choice+1)%drills.length; setup() }
   $('demo').onclick = demo
@@ -486,6 +506,7 @@ async function loadVersion(version,fighter=data.character.toLowerCase()) {
   if (data?.character!==next.character) choice = initialCrests = 0
   data = next
   drills = data.drills
+  if (choice>=drills.length) choice = 0
   policy = data.policy
   $('character').value = fighter
   $('error').hidden = true

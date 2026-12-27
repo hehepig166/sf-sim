@@ -104,7 +104,7 @@ export function outline(ctx,rect,color) {
 }
 
 function drawBoxes(ctx,p,actor,attacks,foe,stunned) {
-  const target = foe.carry || foe.pose==='knockdown' && foe.progress>0 ? []
+  const target = foe.carry || !p.foeLift && foe.pose==='knockdown' && foe.progress>0 ? []
     : foe.pose==='5LP' ? movingHurtboxes(foe) : hurtboxes(foe.x,foe.y,foe.facing)
   outline(ctx,pushbox(p.x,actor.y),'#717480')
   if (!foe.carry) outline(ctx,pushbox(p.foe,foe.y),'#717480')
@@ -130,18 +130,22 @@ export function grabbedDummy(action,frame) {
 
 export function makeStage(canvas,invalidate=()=>{}) {
   const ctx = canvas.getContext('2d')
-  let width, height, ratio
+  let width, height, ratio, resized
   new ResizeObserver(() => {
     width = canvas.clientWidth
     height = canvas.clientHeight
     ratio = Math.min(window.devicePixelRatio || 1, 2)
-    canvas.width = Math.round(width * ratio)
-    canvas.height = Math.round(height * ratio)
+    resized = true
     invalidate()
   }).observe(canvas)
 
   return (session,time,boxes=false) => {
     if (!width || !height) return
+    if (resized) {
+      canvas.width = Math.round(width * ratio)
+      canvas.height = Math.round(height * ratio)
+      resized = false
+    }
     const {frame,actions,position:p} = session
     if (session.demo) time = frame / FPS
     const actor = actions.findLast(a => a.start<=frame)
@@ -183,6 +187,11 @@ export function makeStage(canvas,invalidate=()=>{}) {
     const u = lift ? clamp(age/(lift[1]-lift[0]+8)) : 0
     const foe = {x:p.foe,y:-4*u*(1-u)*135,facing:-(Math.sign(p.foe-p.x) || p.facing),
       pose:struck ? (hit.guard ? 'block' : down ? 'knockdown' : 'hit') : 'idle', progress:reaction}
+    if (p.foeLift) {
+      foe.y = -p.foeLift
+      foe.pose = 'hit'
+      foe.progress = .7
+    }
     const jab = !struck && a?.move.jabs ? dummyJab(p,actionTick(a,frame),a.move) : null
     if (jab) Object.assign(foe,jab.actor)
     if (struck && hit.grabRoot) {
@@ -196,14 +205,14 @@ export function makeStage(canvas,invalidate=()=>{}) {
     const foot = player.move?.impact ? player.x+player.facing*samplePose(player).rearAnkle[0] : player.x
     shadow(ctx,foot,112+player.y*.21)
     shadow(ctx,p.foe,112+foe.y*.21)
-    drawBeam(ctx,shape.attacks)
     drawFighter(ctx,{...foe,time:time+.53,color:'#c43d22'})
+    drawBeam(ctx,shape.attacks)
     drawFighter(ctx,{...player,time,color:'#222320'})
     if (p.character==='ingrid') {
       for (const shot of actions) {
-        if (!shot.shotRoot || (shot.outcome!=='whiff' && frame>shot.contact+4)) continue
+        if (!shot.shotRoot || (shot.outcome!=='whiff' && frame>shot.events.at(-1).frame+4)) continue
         const elapsed = (shot.outcome==='whiff' ? frame : Math.min(frame,shot.contact))-shot.release
-        const rect = shotBox(shot.shotRoot,shot.id,elapsed)
+        const rect = shotBox(shot.shotRoot,shot.move.shotId ?? shot.id,elapsed)
         if (!rect) continue
         ctx.beginPath()
         ctx.arc(rect.left+17,rect.top+17,17,0,2*Math.PI)

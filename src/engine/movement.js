@@ -165,6 +165,6 @@ export class Movement {
 
   snapshot() {
     const {x,y,foe,pose,heading,progress,facing,crouch,toLand} = this
-    return {x,y,foe,pose,heading,progress,facing,crouch,toLand,character:this.character}
+    return {x,y,foe,pose,heading,progress,facing,crouch,toLand,foeLift:this.foeLift ?? 0,character:this.character}
   }
 }

@@ -36,6 +36,15 @@ export function strike(moves, id, start, press = start, outcome = 'hit', options
     const damage = late ? move.lateDamage : hit.damage
     events.push({frame,stop,activeEnd,damage,side,crossUp,until:stun == null ? null : frame+stop+stun+bonus})
   }
+  // A confirmed heavy or OD launcher adds a fourth damage component.
+  // Its exact sub-frame is unlisted. Use a follow-through after the last
+  // published freeze, without adding another freeze or block window.
+  if (move.finisher && !whiff && !guard && contacts.at(-1).index===windows.length-1) {
+    const hit = events.at(-1)
+    const frame = hit.frame+hit.stop+2
+    hit.until = frame
+    events.push({...hit,frame,linked:true,stop:0,damage:move.finisher,activeEnd:frame+1,until:null})
+  }
   for (let i=0;i<events.length-1;i++) {
     events[i].until ??= events[i+1].frame
   }
@@ -54,16 +63,27 @@ export function strike(moves, id, start, press = start, outcome = 'hit', options
     : (guard ? move.block : move.hit)+bonus+delay
   const defenderEnd = whiff ? 0 : end+advantage
   final.until = defenderEnd
+  const launch = knockdown && move.airRelease ? start+move.airRelease-1+freeze : null
+  if (launch) move = {...move,launched:true}
   return {
     id, move, press, start, release, events, contact:first.frame, outcome, guard,
-    stop:first.stop, knockdown, crumple, advantage, defenderEnd, recovery, end,
+    stop:first.stop, knockdown, crumple, advantage, defenderEnd, recovery, end:launch ?? end, launch,
     resume:first.frame+1+(move.projectile ? 0 : first.stop)
   }
 }
 
 // Keep execution windows distinct from gapless-combo deadlines.
 export function cancelWindow(prev, next, policy, frame = prev.contact) {
-  if (prev.outcome === 'whiff' || prev.knockdown || prev.rush) return null
+  if (prev.outcome === 'whiff' || prev.rush) return null
+  if (next.super) {
+    if (!prev.move.superConfirm || (next.super===1 && !prev.move.levelOneCancel)) return null
+    const move = prev.move
+    const from = move.projectile ? prev.release : prev.contact
+    const hit = prev.events.findLast(e=>e.frame<=frame) ?? prev.events[0]
+    const ready = move.projectile ? from+1 : hit.frame+1+hit.stop
+    const close = move.beam ? ready+move.superConfirm-1 : from+move.superConfirm-1
+    return {kind:'cancel',open:Math.max(prev.start+1,from-policy.cancelBuffer),ready,close}
+  }
   if (prev.move.specialCancel && next.special) {
     const hit = prev.events.findLast(e => e.frame <= frame) ?? prev.events[0]
     return { kind:'cancel', open:Math.max(prev.start+1,prev.contact-policy.cancelBuffer),
@@ -80,11 +100,12 @@ export function nextWindow(prev, moves, id, policy) {
   if (!prev || prev.outcome === 'whiff' || !moves[id]) return null
   const target = targetFor(prev,id,moves,policy)
   if (target) return target.window
-  if (prev.knockdown || prev.move.charge) return null
+  if (prev.move.charge) return null
   const next = { ...moves[id], special:id.length > 3 }
   const deadline = prev.defenderEnd - next.startup
   const cancel = cancelWindow(prev, next, policy)
   const w = cancel ?? { kind:'link', open:prev.end-policy.linkBuffer, ready:prev.end, close:deadline }
+  if (prev.knockdown && !cancel) return null
   if (deadline < w.ready) return null
   return { ...w, close:Math.min(w.close,deadline) }
 }

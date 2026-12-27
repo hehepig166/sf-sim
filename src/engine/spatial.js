@@ -31,18 +31,45 @@ function advanceRoot(body,id,move,t) {
     if (delta) body.move(body.facing*delta)
     return
   }
-  if (!move.airborneFrames && !move.riseFrames) return
+  if (!move.airborneFrames && !move.riseFrames && !move.groundRush) return
   const delta = riseOffset(id,move,t).x-riseOffset(id,move,t-1).x
   if (delta) body.move(body.facing*delta)
 }
 
+// The launch arc is an approximation. Keep its clock frozen during a
+// follow-up's hitstop so the displayed dummy and the contact probe agree.
+function launchHeight(actions,frame) {
+  const launch = actions.findLast(a=>a.launch && a.events.at(-1).frame<=frame)
+  if (!launch) return 0
+  const start = launch.events.at(-1).frame
+  let time = frame
+  for (const a of actions) {
+    if (a.start<start || a.move.projectile) continue
+    for (const e of a.events) time -= Math.max(0,Math.min(e.stop,frame-e.frame))
+  }
+  const u = Math.min(1,(time-start)/(launch.launch+26-start))
+  return 4*u*(1-u)*174
+}
+
 export function stepWorld(body,actions,frame,locked) {
+  body.foeLift = launchHeight(actions,frame)
   const actor = actions.findLast(a => a.start <= frame)
   const state = phase(actor,frame)
   const push = pushAt(lastImpact(actions,frame),frame)
   body.step({locked,frozen:state==='hitstop',push,
     rush:state==='rush' ? frame-actor.rush.moveAt : null})
   positionThrow(body,actor,frame)
+  if (actor?.launch===frame) {
+    // Enter the ordinary air input path on the first actionable tick.
+    body.takeoff(0)
+    body.jump.age = 16
+    body.heading = 1
+    body.pose = 'jump'
+    body.y = body.jumpPoint(body.jump.age).y
+    body.progress = (body.jump.age-body.rates.jumpPrep)/body.rates.jumpAir
+    return
+  }
+  if (actor?.launch && frame>actor.launch) return
   if (actor && state!=='hitstop') advanceRoot(body,actor.id,actor.move,actionTick(actor,frame))
 }
 
@@ -58,7 +85,7 @@ export function projectShot(body,actions,frame,start,id,move) {
   const root = future.snapshot()
   const target = hurtboxes(root.foe,0,-root.facing)
   for (let flight=0;flight<112;flight++) {
-    const rect = shotBox(root,id,flight)
+    const rect = shotBox(root,move.shotId ?? id,flight)
     if (!rect) break
     if (target.some(box=>overlaps(rect,box))) return {root,flight}
   }
@@ -71,7 +98,7 @@ export function projectShot(body,actions,frame,start,id,move) {
 export function project(body,actions,frame,start,id,move) {
   const future = body.copy()
   for (let f=frame+1;f<start;f++) stepWorld(future,actions,f,true)
-  const landing = move.airborne ? body.toLand : Infinity
+  const landing = move.airborne ? future.toLand-Number(start>frame) : Infinity
   const end = Math.min(landing,move.startup+move.active-1)
   const contacts = []
   for (let t=1;t<=end;t++) {
@@ -83,6 +110,7 @@ export function project(body,actions,frame,start,id,move) {
     }
     const index = activeIndex(move,t)
     if (index<0 || contacts.at(-1)?.index===index) continue
+    future.foeLift = launchHeight(actions,f)
     const hit = collision(future,id,move,t)
     if (hit) contacts.push(hit)
   }

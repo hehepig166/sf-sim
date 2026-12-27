@@ -4,7 +4,7 @@ import { cancelWindow, nextWindow, preview, strike } from './timing.js'
 import { supports } from './contact.js'
 import { targetFor } from './targets.js'
 import { stepWorld, project, projectShot } from './spatial.js'
-import { charge, crestBalance, extendCharge, withCrests } from './crests.js'
+import { charge, crestBalance, extendCharge, extendSun, withCrests } from './crests.js'
 import { Movement, flight } from './movement.js'
 
 // The drill observes combat. It has no veto over movement, attacks or cancels.
@@ -15,6 +15,7 @@ export class Session {
     this.moves = moves
     this.route = route
     this.policy = policy
+    this.driveMode = policy.driveMode ?? 'manual'
     this.opening = route.length ? 'hit' : opening
     this.movement = movement
     this.example = preview(moves,route,policy)
@@ -27,10 +28,24 @@ export class Session {
     this.clearRun(this.policy.initialCrests ?? 0)
   }
 
+  // Training rules apply to both fighters. Waiting during a combo, including
+  // hitstop and knockdown, never pays for a second cancel.
+  recoverDrive() {
+    if (this.demo || this.driveMode==='manual' || this.drive>=6) return
+    if (this.driveMode!=='infinite' && this.frame<this.finish) return
+    this.driveBeforeRecovery ??= this.drive
+    this.drive = this.driveMode==='gradual' ? Math.min(6,Math.round((this.drive+.01)*1000)/1000) : 6
+  }
+
+  spendDrive(cost) {
+    if (this.driveMode!=='infinite') this.drive = Math.round((this.drive-cost)*1000)/1000
+  }
+
   // Scrubbing an attempt must also undo spending later in the recording.
   get displayedDrive() {
     if (!this.demo) return this.drive
-    let balance = this.drive
+    if (this.driveMode==='infinite') return 6
+    let balance = this.driveBeforeRecovery ?? this.drive
     for (const a of this.actions) {
       if (a.press>this.frame) balance += a.move.driveCost ?? 0
       if (a.rush?.press>this.frame) balance += 3
@@ -47,6 +62,7 @@ export class Session {
   }
 
   clearRun(initial=this.crests) {
+    this.driveBeforeRecovery = undefined
     this.startCrests = initial
     this.actions = []
     this.path = []
@@ -116,7 +132,7 @@ export class Session {
     event.until += 9
     prev.defenderEnd = event.until
     prev.rush = {start,press:this.frame,moveAt:start+9,ready:start+18,end:start+33}
-    this.drive -= 3
+    this.spendDrive(3)
     this.notice = null
   }
 
@@ -128,9 +144,10 @@ export class Session {
     }
     if (this.last && this.frame < this.finish+30) ++this.frame
     extendCharge(this.last,this.frame)
+    if (this.last?.sunLevels) extendSun(this.last,this.frame,this.crests)
     const parry = this.last
     if (parry?.move.parry && parry.held && this.frame===parry.recovery && this.drive>=.025) {
-      this.drive = Math.round((this.drive-.025)*1000)/1000
+      this.spendDrive(.025)
       parry.recovery++
       parry.end++
       parry.move = {...parry.move,active:parry.move.active+1,total:parry.move.total+1}
@@ -139,6 +156,7 @@ export class Session {
       stepWorld(this.body,this.actions,this.frame,this.locked)
       if (this.last && this.frame <= this.finish) this.path[this.frame] = this.body.snapshot()
     }
+    this.recoverDrive()
     if (!this.last) return
     if (this.frame === this.last.contact && this.last.outcome === 'whiff') {
       this.notice = {kind:'whiff'}
@@ -153,7 +171,7 @@ export class Session {
     }
   }
 
-  press(input,held=false) {
+  press(input,held=false,strength) {
     if (this.demo) this.reset()
     if (input === 'DR') return this.rush()
     this.notice = null
@@ -169,7 +187,12 @@ export class Session {
         return
       }
     }
-    const id = body?.airborne && !airCast ? '8'+input.slice(-2) : input
+    let id = body?.airborne && !airCast ? '8'+input.slice(-2) : input
+    // A target's second HP can be pressed while still holding back.
+    if (id==='4HP' && this.last) {
+      const follow = targetFor(this.last,'5HP',this.moves,this.policy)
+      if (follow && this.frame<=follow.window.close) id='5HP'
+    }
     if (!this.moves[id]) {
       this.notice = {kind:'unsupported',id}
       return
@@ -179,7 +202,7 @@ export class Session {
     const prev = this.last
     if (prev && this.frame <= prev.start) return
     const expected = this.expected, w = this.window
-    const accepted = this.execute(id,held)
+    const accepted = this.execute(id,held,strength)
     if (!this.route.length || this.result?.kind === 'success') return
     if (!accepted && id !== expected) return
     const mismatch = this.actions.findIndex((a,i) => a.id !== this.route[i])
@@ -194,7 +217,7 @@ export class Session {
     }
   }
 
-  execute(id,held) {
+  execute(id,held,strength) {
     const {frame,policy,body,moves} = this
     const prev = this.last
     const branch = targetFor(prev,id,moves,policy)
@@ -202,12 +225,14 @@ export class Session {
     const airCast = body?.airborne && moves[id].air
     // A buffered cast can begin after the last gain of a charge.
     const balance = prev?.move.charge ? crestBalance(this.actions,prev.end,this.startCrests) : this.crests
-    let move = target?.move ?? withCrests(airCast || moves[id],balance)
+    let move = target?.move ?? moves[id].shots?.[strength] ?? withCrests(airCast || moves[id],balance)
     if (airCast && body.heading===0 && move.neutralRecovery) move = {...move,landingRecovery:move.neutralRecovery}
     let start = frame, transition, enhanced = false
     let outcome = this.opening
     if (prev) {
-      if (prev.rush) {
+      if (prev.launch && frame>=prev.launch && move.airborne) {
+        transition = 'cancel'
+      } else if (prev.rush) {
         if (frame < prev.rush.ready-policy.linkBuffer) return false
         start = Math.max(frame,prev.rush.ready)
         transition = 'rush'
@@ -241,7 +266,7 @@ export class Session {
       move = probeDefense(body,id,move)
     }
     if (move.passive) {
-      this.drive -= move.driveCost ?? 0
+      this.spendDrive(move.driveCost ?? 0)
       this.actions.push(passiveAction(id,move,start,frame,held))
       if (body) this.path[frame] = body.snapshot()
       return true
@@ -266,12 +291,13 @@ export class Session {
       } else if (move.projectile) {
         options.flight = flight(id,body.gap)
       } else {
-        if (move.airborne && (body.jump?.attacked || !body.airborne)) return false
+        if (move.airborne && ((body.jump?.attacked && !move.airTarget) || !body.airborne)) return false
         const {contacts,landing} = project(body,this.actions,frame,start,id,move)
         if (move.airborne) {
           if (landing<move.startup) return false
           options.air = {landing}
         }
+        if (move.airTarget && !contacts.length) return false
         if (!contacts.length) outcome = 'whiff'
         else if (outcome !== 'whiff') options.contacts = contacts
       }
@@ -281,12 +307,14 @@ export class Session {
       outcome = side === (outcome==='left' ? -1 : 1) ? 'block' : 'hit'
     }
     if (prev?.events.length && prev.outcome!=='whiff' && outcome !== 'whiff') {
-      const prior = prev.events.findLast(e => e.frame < start)
-      const gap = start+(options.contacts?.[0].tick ?? move.startup)-1+(options.flight ?? 0)-(prior?.until ?? 0)
+      const arrival = start+(options.contacts?.[0].tick ?? move.startup)-1+(options.flight ?? 0)
+      const cutoff = prev.shotRoot && move.super ? arrival : start
+      const prior = prev.events.findLast(e => e.frame < cutoff)
+      const gap = arrival-(prior?.until ?? 0)
       if (move.grab) {
         // A grounded throw cannot catch the dummy during stun or wake-up protection.
         if (gap<2) outcome = 'whiff'
-      } else if (prev.knockdown && gap < 0 && transition!=='target') {
+      } else if (prev.knockdown && gap < 0 && transition!=='target' && transition!=='cancel') {
         this.notice = {kind:'down'}
         return false
       }
@@ -296,7 +324,11 @@ export class Session {
       }
     }
     const action = strike(moves,id,start,frame,outcome,options)
-    this.drive -= move.driveCost ?? 0
+    this.spendDrive(move.driveCost ?? 0)
+    if (move.super===1 && action.knockdown && action.events.length===3) {
+      action.held = held
+      action.sunLevels = []
+    }
     if (body && action.move.throwConnected) action.grabRoot = body.snapshot()
     if (body && move.airborne) body.jump.attacked = true
     if (options.shotRoot) action.shotRoot = options.shotRoot

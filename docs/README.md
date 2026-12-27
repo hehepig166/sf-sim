@@ -8,7 +8,7 @@
 | [4. Contact](contact.md) | Both action clocks, counter bonuses, block recovery, chains and damage | Checked against example totals and public observations |
 | [5. Route audit](routes.md) | Combo evidence, recovery skipped, target branches and Drive cancels | Published examples and explicit estimates |
 | [6. Spacing and collision](collision.md) | Hitbox references, jab pushback, cross-ups, Shoryuken and a comparison plan | Original geometry checked against selected examples |
-| [7. Ingrid](ingrid.md) | Clip groups, measured variants, Sun Crests and comparison routes | 53 modeled entries and 20 reference-only entries |
+| [7. Ingrid](ingrid.md) | Clip groups, measured variants, Sun Crests and comparison routes | 59 modeled entries and 14 reference-only entries |
 | [8. Ingrid system moves](ingrid-system.md) | Throws, Drive Impact, counter windows and conditional attacks | Timing comparisons and missing observations |
 
 ## One drill, from button to damage
@@ -36,7 +36,7 @@ The CPU meter distinguishes hitstop, hitstun, blockstun and knockdown. A gap in 
 [Movement](../src/engine/movement.js) uses one world clock per session. Idle movement continues between attempts. The attack counter starts at the first button and the demo records the resulting positions for frame stepping. The camera can pan horizontally. Its scale and floor depend only on viewport size. Contact is calculated in world coordinates before drawing.
 
 - The current training scale is 112 world units per source unit. Roots start 164 units apart. The collision minimum is 148 units and the stage edges are ±492. The reach limit uses `148 + 112 × (range − 0.32)`. The offset, widths and boundaries are estimates.
-- Walking uses the distance per tick from the selected snapshot. A dash uses its listed duration and distance with a decelerating curve. A jump has four preparation ticks, 38 ticks in a parabolic arc and three landing ticks. During descent overlapping fighters separate over eight ticks. Facing changes on landing. Only one air normal is available per jump.
+- Walking uses the distance per tick from the selected snapshot. A dash uses its listed duration and distance with a decelerating curve. A jump has four preparation ticks, 38 ticks in a parabolic arc and three landing ticks. During descent overlapping fighters separate over eight ticks. Facing changes on landing. An ordinary jump allows one normal. Satellite Leap is a target follow-up to an airborne heavy kick.
 - [Melee contact](collision.md) checks each projected active tick for an overlap between a strike and the standing target. Pushback depends on the move and outcome. It takes six unfrozen ticks and transfers to the attacker at the corner. Projectile arrival still uses a distance estimate.
 - The simulator has six Drive bars. A cancel spends three and adds a shared freeze and a moving phase. Reset restores the bars. See the [Drive assumptions](routes.md#cancel-drive-rush).
 

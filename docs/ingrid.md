@@ -41,22 +41,23 @@ The [December changes](https://dood.gg/en/street-fighter-6/patch-notes/) raised 
 
 ## What the trainer implements
 
-The **In practice** filter selects 53 of 73 reference entries. Both snapshots use the same original stick-figure poses. The two December timing changes applied here are 2MK and grounded 214MP. The jumping HK window and the patch's collision changes still need measurements.
+The **In practice** filter selects 59 of 73 reference entries. Both snapshots use the same original stick-figure poses. December updates 2MK, grounded 214MP and the jump HK follow-up. The exact acceptance edges for the latter and the patch's collision changes still need measurements.
 
 | Modeled entries | Count | What to test |
 | --- | ---: | --- |
 | Standing, crouching and jumping normals | 18 | Check distance and height, then chain lights until pushback causes a miss. |
 | Command normals | 4 | Use 6MP, 6HP, 4MK and 4HP relative to facing. |
-| Target follow-ups | 3 | Compare 5MP → 5MK, 4MK → 5HP and 4HP → 5HP with ordinary button presses. |
-| Sun Shot | 3 | Compare the unheld light, medium and heavy projectile paths. |
-| Sun Rise | 2 | Compare light and medium kicks at close range and after 2MK. |
+| Target follow-ups | 4 | Test airborne HK → HK after a launch. Compare 5MP → 5MK, 4MK → 5HP and 4HP → 5HP with ordinary button presses. |
+| Sun Shot | 4 | Compare the three ordinary trajectories and the three OD button pairs. |
+| Sun Rise | 4 | Try light and medium, the heavy launcher after a Drive Rush 2HP, and two kicks for OD. |
+| Super Arts | 2 | Compare Shining Sun at three hold lengths and cancel a beam into Cosmic Ray. |
 | Sun Flare and Solar Burst | 14 | Ground and air charge, medium, one- and two-crest heavy, and all three OD levels. Heavy at zero uses medium's values. |
 | Throws | 2 | Compare a normal hit, guard, a punish and a miss. Watch the facing direction after a back throw. |
 | Drive Impact and Parry | 2 | Turn on dummy jabs and inspect the defensive frames on both tracks. |
 | Vanishing Sun | 3 | Forward and upward strike after repositioning. Retreat has no strike. |
 | Sun Veil | 2 | Both the regular and OD versions require an incoming strike. |
 
-Eight drills exercise the controls and three target branches. The four grounded routes above have published damage comparisons. Run `node scripts/trace.js 3 2026-12-17 --character=ingrid --boxes` for a per-tick trace of the three-jab route. Frames in the isolated move preview start at 1 and exclude hitstop. The live session starts at 0 and includes hitstop.
+[The drill list](ingrid-routes.md) documents the route sources, results and limitations. The four grounded routes above have published damage comparisons. Run `node scripts/trace.js 3 2026-12-17 --character=ingrid --boxes` for a per-tick trace of the three-jab route. Frames in the isolated move preview start at 1 and exclude hitstop. The live session starts at 0 and includes hitstop.
 
 The pose sampler places joints each tick. The engine uses those positions and a reach limit to estimate attack shapes. The preview and practice stage share the geometry functions. The gallery provides visual references. No gallery animations or game collision assets are embedded. The game build, pushback, contact height, launch arcs, exact multi-hit intervals for bursts, and projectile release and pause positions still need independent verification.
 
@@ -71,7 +72,7 @@ The [Sun Flare comparison](https://note.com/takukakugamer/n/n948d77e482b2?hl=en)
 | HP with at least two or OD with one | 3 | Full screen | Hits at 984, corner to corner |
 | OD with at least two | 4 | Full screen | Hits at 984, corner to corner |
 
-[Compare the previous and revised trainer at the first active frame](beam-check.png). The images show the same inputs, spacing and camera scale. To check the poses in the trainer, open **Move list**, search for `214HP` or `214PP`, select a crest count and use the frame arrows. The air preview uses a neutral jump with the input on jump frame 17.
+[Inspect a full beam through the defender in hitstop](beam-contact.png) or [compare the earlier reach and pose revisions](beam-check.png). The images show the same inputs, spacing and camera scale. To check the poses in the trainer, open **Move list**, search for `214HP` or `214PP`, select a crest count and use the frame arrows. The air preview uses a neutral jump with the input on jump frame 17.
 
 The [air move guide](https://note.com/maytan0412/n/ne756d622e2f0) describes a downward angle of roughly 30°. The practice stage, move inspector and collision test use the same strip from the casting hand or the midpoint of both hands. A short air beam can expire before the floor. The longer ones end at the floor. Overlap with the strip’s enclosing rectangle alone does not cause a hit.
 
@@ -81,4 +82,4 @@ The pinned tables have no numerical laser reach. The [beam settings](../src/engi
 
 Holding grounded light punch through charge frames 23, 85 and 131 extends the charge. The full sequence awards crests on 42, 88, 134 and 182. A short charge instead awards one on 47. Heavy casts spend the first crest on frame 2 and a second at first activity. Replays derive the balance from those events. At four crests the trainer caps the count and omits the extra Drive gain.
 
-For a neutral or forward jump, the trainer accepts the air charge on frames 17–33 and attacking Solar Burst on frames 13–29. The air stall is an estimate. Late inputs without a projectile, held Sun Shot and overlapping projectile actions are outside the model. The remaining 20 reference entries include OD Sun Shot, heavy and OD Sun Rise, supers, the jumping target follow-up and alternate forms. The Drive Rush cancel works in practice but has no isolated preview. The [data notes](../data/ingrid/README.md) explain why the fourth heavy Sun Rise contact remains open.
+For a neutral or forward jump, the trainer accepts the air charge on frames 17–33 and attacking Solar Burst on frames 13–29. The air stall is an estimate. Late inputs without a projectile, held Sun Shot and overlapping projectile actions are outside the model. The 14 reference-only entries cover Drive Reversal, Drive Rush as a standalone preview, taunt, SA2, Critical Art and nine alternate-form moves. The Drive Rush cancel works in practice but has no isolated preview. The [data notes](../data/ingrid/README.md) explain why the fourth heavy Sun Rise contact remains open.

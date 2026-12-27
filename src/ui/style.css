@@ -147,6 +147,11 @@ h1 {font:italic 900 24px 'Arial Black','Avenir Next',sans-serif;letter-spacing:-
 .infinite {text-align:center;font:900 clamp(48px,5vw,86px)/.85 Arial,sans-serif;letter-spacing:-.06em;padding-right:.06em}
 #lesson {position:absolute;top:clamp(86px,13cqh,148px);left:50%;transform:translateX(-50%);text-align:center;width:max-content;max-width:96%}
 .counter {justify-content:center;gap:10px}
+.drill-picker {position:relative;display:flex;align-items:center;gap:4px;min-width:0}
+.drill-picker h2 {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drill-picker svg {width:14px;height:14px;flex-shrink:0}
+.drill-picker select {position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.drill-picker:focus-within {outline:2px solid var(--accent);outline-offset:2px}
 #number {font:600 12px var(--mono);color:var(--muted)}
 h2 {font-size:19px;letter-spacing:-.5px}
 #demo {color:white;background:var(--ink);gap:5px;font-weight:600;font-size:13px;padding:7px 12px}
@@ -405,4 +410,9 @@ main:has(#meter[hidden]) #steps small {display:none}
 }
 @media(max-width:450px) {
   #crests {position:absolute;top:calc(100% + 4px);left:0;font-size:13px}
+  .scene:has(#crests:not([hidden])) #lesson {top:99px}
+  #number {display:none}
+  .drill-picker h2 {font-size:14px}
+  #steps:has(.cmd .motion:nth-child(6)) .motion {width:3.5vw;height:3.5vw}
+  #steps:has(.cmd .motion:nth-child(6)) .attack {width:6.5vw;height:6.5vw}
 }

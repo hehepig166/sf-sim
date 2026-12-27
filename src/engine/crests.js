@@ -16,10 +16,23 @@ export function crestBalance(actions,frame,initial) {
         if (tick >= (i+1<a.levels ? earlyGain[i] : finalGain[i])) count = Math.min(4,count+1)
       }
     }
+    if (a.sunLevels) count -= a.sunLevels.filter(at=>at<=frame).length
     if (a.move.cost && tick>=2) count--
     if (a.move.cost===2 && tick>=a.move.startup) count--
   }
   return Math.max(0,Math.min(4,count))
+}
+
+// Only a connected first kick can spend a crest. Keep the actual spend
+// frames for replay even if the button is released later.
+export function extendSun(a,frame,available) {
+  if (!a?.sunLevels || !a.held || !available) return
+  const held = frame-a.press+1
+  if (held!==30 && held!==60) return
+  a.sunLevels.push(frame)
+  a.events.at(-1).damage += 400
+  a.advantage = a.sunLevels.length===1 ? 17 : 20
+  a.defenderEnd = a.events.at(-1).until = a.end+a.advantage
 }
 
 export function charge(id,move,start,press,crests,held) {
@@ -56,6 +69,7 @@ function flare(row,cost,airborne=false) {
   const profile = beamProfile(1+cost+Number(row.driveGain<0),airborne)
   const move = {
     name:row.name,cost,...profile,startup,active,recovery,total,block,
+    superConfirm:airborne ? null : parseInt(row.confirm),
     driveCost:row.driveGain<0 ? -row.driveGain/10000 : 0,
     knockdown:parseInt(String(row.hit).split('+')[1]),hit:null,starterPenalty:30,
     damage:parts.reduce((a,b)=>a+b),hitstop:stops[0]

@@ -42,8 +42,8 @@ export function progressAt(move,t) {
     const duration = move.airborne ? 6 : move.recovery
     return Math.min(1,.6+.4*(t-recovery)/duration)
   }
-  if (hits) {
-    if (move.beam) return .4+.2*(t-startup)/active
+  if (hits && !move.projectile) {
+    if (move.beam || hits.length>2) return .4+.2*(t-startup)/active
     const second = hits[1].startup
     return t<second ? .4+.15*(t-startup)/(second-startup) : .55+.05*(t-second)/hits[1].active
   }
@@ -53,11 +53,21 @@ export function progressAt(move,t) {
 // Original arc heights and travel, separate from the published timing.
 // Sun Rise travels before the second kick.
 export function riseOffset(id,move,t) {
+  if (move.groundRush) {
+    const [first,last] = move.groundRush
+    const u = Math.max(0,Math.min(1,(t-first)/(last-first)))
+    return {x:192*u*u*(3-2*u),y:0}
+  }
   if (move.airborneFrames) return uppercutOffset(id,move,t)
   const [lift,last] = move.riseFrames
   const u = Math.max(0,Math.min(1,(t-lift+1)/(last-lift+2)))
   const lead = lift===move.startup ? 0 : Math.max(0,Math.min(1,(t-move.startup)/(lift-move.startup)))
-  return {x:lead*lead*(3-2*lead)*216+34*u*(2-u),y:4*u*(1-u)*(id==='236LK' ? 122 : 146)}
+  const x = lead*lead*(3-2*lead)*216+34*u*(2-u)
+  const y = 4*u*(1-u)*(id==='236LK' ? 122 : 146)
+  if (!move.launched || t<=53) return {x,y}
+  // The hit-only follow-through carries the caster up into a free jump.
+  const v = Math.min(1,(t-53)/(move.airRelease-53))
+  return {x,y:y*(1-v)+210*v}
 }
 const arcs = { '623LP':[95,30], '623MP':[129,45], '623HP':[148,60] }
 export function uppercutOffset(id,move,t) {

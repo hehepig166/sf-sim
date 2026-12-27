@@ -12,6 +12,8 @@ export function supports(outcome,id) {
 // removes any following contacts, even when previewing a completed exchange.
 export function contacts(actions, i) {
   const a = actions[i]
+  // A released Sun Shot keeps both contacts during a super cancel.
+  if (a.shotRoot && actions[i+1]?.move.super) return a.events
   const cut = a.rush?.start ?? actions[i+1]?.start ?? Infinity
   return a.events.filter(e => e.frame < cut)
 }
@@ -40,14 +42,18 @@ export function totals(actions, frame) {
     }
     if (!moves) penalty = a.move.starterPenalty
     if (a.transition === 'rush') rushed = true
-    const scale = moves === 0 ? (!a.move.grab && ['counter','punish'].includes(a.outcome) ? 120 : 100)
+    let scale = moves === 0 ? (!a.move.grab && ['counter','punish'].includes(a.outcome) ? 120 : 100)
       : Math.max(10,moves === 1 ? 100-penalty : 100-moves*10-(penalty ? 10 : 0))
+    if (a.move.super) {
+      if (a.move.super===3 && a.transition==='cancel' && actions[i-1].id.length>3) scale-=10
+      scale = Math.max(a.move.super===1 ? 30 : 50,scale)
+    }
     for (const e of contacts(actions,i)) {
       if (e.frame > frame) break
       damage += Math.floor(e.damage*(rushed ? Math.floor(scale*85/100) : scale)/100)
       hits++
     }
-    moves++
+    moves += a.move.scalingSteps ?? 1
   }
   return { hits, damage }
 }

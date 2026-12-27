@@ -48,7 +48,7 @@ export function inspectFrame({id,move},tick,movement) {
   const duration = move.throwConnected ? move.startup+move.throwDuration : move.total ?? move.startup+move.active+5
   const root = {character:movement.character,x:0,y:0,facing:1,heading:0}
   if (move.vanish) root.x = vanishOffset(move,tick).x
-  if (move.riseFrames) root.x = riseOffset(id,move,tick).x
+  if (move.riseFrames || move.groundRush) root.x = riseOffset(id,move,tick).x
   if (move.airborne) {
     root.toLand = duration-tick+1
     // Example cast on neutral jump frame 17. Hold the starting height
@@ -83,15 +83,17 @@ function paint(canvas,sample) {
   const {actor,body,attacks,vulnerable} = sample
   const ctx = canvas.getContext('2d')
   const {width,height} = canvas
-  const moving = sample.dummy || actor.move.riseFrames || actor.move.sunShot || actor.move.vanish || actor.move.impact
-  const scale = Math.min(width/(actor.move.beam ? 730 : moving ? 650 : 490),height/(actor.move.airborne ? 565 : moving ? 465 : 342))
+  const moving = sample.dummy || actor.move.riseFrames || actor.move.groundRush || actor.move.sunShot || actor.move.vanish || actor.move.impact
+  // Fit the entire longest grounded cast at one scale across all strengths.
+  const beamWidth = actor.move.airborne ? 730 : 1240
+  const scale = Math.min(width/(actor.move.beam ? beamWidth : moving ? 650 : 490),height/(actor.move.airborne ? 565 : moving ? 465 : 342))
   const floor = height*.94
   ctx.clearRect(0,0,width,height)
-  const origin = actor.move.beam ? .20 : actor.move.passive && actor.move.vanish ? .68 : actor.move.vanish ? .20
+  const origin = actor.move.beam ? (actor.move.airborne ? .20 : .13) : actor.move.passive && actor.move.vanish ? .68 : actor.move.vanish ? .20
     : sample.dummy && actor.move.backThrow ? .60 : moving ? .26 : .36
   ctx.setTransform(scale,0,0,scale,width*origin,floor)
   ctx.fillStyle='#d2d3cf'
-  ctx.fillRect(-500,0,1400,2)
+  ctx.fillRect(-500,0,1700,2)
   drawBeam(ctx,attacks)
   if (sample.dummy) drawFighter(ctx,{...sample.dummy,color:'#c43d22'})
   drawFighter(ctx,{...actor,time:0,color:'#222320'})

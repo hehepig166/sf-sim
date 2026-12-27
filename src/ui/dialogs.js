@@ -41,6 +41,10 @@ export function help(character) {
     ['5MPMK','I + K','Drive Parry · hold both','斗气格挡 · 同时按住'],
     ['6KKK','Y','Vanishing Sun · forward, down or back','瞬移 · 前、下或后方向'],
     ['22K','J','Sun Veil · any kick, two for OD','日光帷幕 · 任意脚，双脚为 OD'],
+    ['236PP','U + I','OD Sun Shot · LP+MP low, LP+HP mid, MP+HP high','OD 太阳弹 · 轻中慢速，轻重快速，中重斜上'],
+    ['236KK','J + K','OD Sun Rise · any two kicks','OD 日升踢 · 任意双脚'],
+    ['236236K','K','Shining Sun · hold a kick for 30 or 60 frames','耀日 · 按住脚 30 或 60 帧'],
+    ['236236P','I','Cosmic Ray · any punch','宇宙射线 · 任意拳'],
     ['214PP','U + I','OD Sun Flare · any two punches','OD 太阳耀斑 · 任意双拳']
   ].map(([id,key,en,zh])=>'<div>'+notation(id)+'<kbd>'+key+'</kbd><span>'+(language==='zh-CN'?zh:en)+'</span></div>').join('')}</div>` : ''
   const legend = `<div class="legend-buttons">${['L','M','H'].map((weight,n) =>
@@ -92,6 +96,12 @@ export function settings(index, data) {
     </select></label>
     ${data.character==='Ingrid' ? '<label>'+t('Starting crests')+'<select id="initial-crests">'+[0,1,2,3,4].map(n=>'<option>'+n+'</option>').join('')+'</select></label>':''}
     ${data.character==='Ingrid' ? '<label>'+t('Dummy jabs during defense')+'<input type="checkbox" id="dummy-jab"></label>':''}
+    <label>${cn?'斗气恢复':'Drive recovery'}<select id="drive-mode">
+      <option value="refill">${cn?'连段结束自动补满':'Refill after combo'}</option>
+      <option value="gradual">${cn?'自动恢复':'Gradual recovery'}</option>
+      <option value="infinite">${cn?'始终满格':'Always full'}</option>
+      <option value="manual">${cn?'仅重置时补满':'Reset only'}</option>
+    </select></label>
     <label>${t('Frame data')}
     <select id="snapshots">${index.versions.map(v =>
       '<option '+(data.version === v ? 'selected' : '')+'>'+v+'</option>').join('')}</select></label>

@@ -22,7 +22,7 @@ node scripts/trace.js 3 2026-12-17 --character=ingrid --boxes
 
 Open **Training settings** (⚙) and select **Language / 语言 → 简体中文** to switch to Simplified Chinese. English is the default. Changing the language keeps your current practice session and saves your preference in this browser.
 
-Choose a character from the **P1** name or open [Ingrid practice](http://127.0.0.1:4173/?character=ingrid) directly. Each character has eight combo drills. Changing character, starting crests or data version resets the current attempt.
+Choose a character from the **P1** name or open [Ingrid practice](http://127.0.0.1:4173/?character=ingrid) directly. Ryu has eight combo drills. Ingrid has [25 checked drills](docs/ingrid-routes.md) on the December snapshot and 24 on October. Select the drill title to jump directly to a route. Changing character, starting crests or data version resets the current attempt.
 
 Free practice opens on the stage. Use **WASD** or the arrows to walk, crouch and jump. Double-tap left or right to dash. **U I O** are the three punches and **J K L** are the kicks, light to heavy. **R** resets position and Drive. Press **H** for input history, **F** for the frame meter and **P** for the touch pad. The app remembers those three display choices locally.
 
@@ -30,6 +30,7 @@ For the first Ryu combo, select **Combo drills → Low kick cancel**. At the sta
 
 - **Inputs** shows the newest changes first. The number is the hold duration in simulation ticks. The circle means neutral.
 - **Frames** shows two fixed rows of 80 cells. Each cell is one tick. F0 is the first attack. After 80 ticks the cursor wraps left, and the previous pass stays dimmed until overwritten. Drag either row to inspect the visible frames. With the slider focused, use the arrow keys to step or Home and End to jump through the recording. Walking, dashes and jumps also run while the attack counter is idle.
+- **Training settings → Drive recovery** defaults to refilling all six bars after both sides recover. Choose **Gradual recovery** for one bar per 100 neutral ticks, **Always full** for unlimited practice, or **Reset only** to manage a fixed budget. The preference persists locally across both characters.
 - **Free practice** and drills run the same moves. A legal move outside a drill still executes. The dummy guards gaps in a string. Both modes allow special cancels, light chains, target combos and Drive Rush cancels. For the latter, double-tap forward or press **Shift** or both medium buttons at neutral or forward. Each costs three bars.
 - **B** toggles [practice boxes](docs/collision.md). Red shows melee attacks, orange marks contact, blue shows vulnerable areas and gray shows body width. Choose **Hold left** or **Hold right** in free practice to test jumping light and medium kick cross-ups.
 - **Controls** lists gamepad and touch controls. On a standard gamepad, use the D-pad or left stick, X/Y/RB for punches, A/B/RT for kicks and LB for a Drive cancel.
@@ -38,11 +39,13 @@ Blue, yellow and red mean light, medium and heavy. Follow arrows in sequence and
 
 ## Practicing with Ingrid
 
-- Open **Move list → In practice** to browse 53 modeled entries. Select a move to see its first active frame, then play, step or scrub its timeline. Blue marks hurtboxes, red marks attacks and gray marks the body. **All moves** also includes 20 data-only entries. Search by input, English name or the displayed Chinese name.
+- Open **Move list → In practice** to browse 59 modeled entries. Select a move to see its first active frame, then play, step or scrub its timeline. Blue marks hurtboxes, red marks attacks and gray marks the body. **All moves** also includes 14 data-only entries. Search by input, English name or the displayed Chinese name.
 - Press **U + J** or **G** to throw. Hold back for a side switch. **O + L** or **T** uses Drive Impact. **I + K** holds Drive Parry outside a Drive Rush cancel. **Y** with forward, down or back is a shortcut for all three kicks.
 - Turn on **Training settings → Dummy jabs during defense** in free practice. Try **↓ ↓ + kick** for Sun Veil, two kicks for OD, or hold **I + K** for parry. The dummy aims at frame 10, with a second jab at frame 22 against Drive Impact.
 - **Move list → Throws** shows both fighters. Use **Show whiff** to inspect the missed grab. Reference links open the corresponding gallery entries. See [system timings and uncertainties](docs/ingrid-system.md).
 - To try a charge facing right, roll **↓ ↙ ← + light punch** (214LP). Tap for one crest or hold for up to four. Heavy Sun Flare (214HP) spends up to two. Use two punches for OD Sun Flare or OD Solar Burst in the air. Set **Training settings → Starting crests** to compare repeated attempts.
+- For OD Sun Shot, use ↓ ↘ → with two punches. Light + medium gives the slower path, light + heavy the faster path, and medium + heavy the high path. For OD Sun Rise, use the same motion with any two kicks.
+- **236236K** performs Shining Sun. Hold the kick for 30 or 60 frames with crests for extra damage. **236236P** performs Cosmic Ray. Super meter is unlimited for these training routes.
 - For a first drill choose **Low kick into Sun Rise**. Cancel crouching medium kick into **↓ ↘ → + medium kick**. Press **B** to inspect contact in practice. See [the reference comparison and model limits](docs/ingrid.md).
 
 ## Scope and evidence

@@ -39,7 +39,7 @@ function approach(pose,progress) {
   // Keep the tip near the measured front edge without moving the stance
   // toward an opponent. This offset is identical on contact and whiff.
   const stride = Math.max(-20,Math.min(72,reach(move)-guard-tip-7))
-  const end = move.airborneFrames || move.riseFrames ? .8 : 1
+  const end = move.airborneFrames || move.riseFrames || move.groundRush ? .8 : 1
   const u = Math.max(0,Math.min(1,progress/.4,(end-progress)/(end-.6)))
   return stride*u*u*(3-2*u)
 }
@@ -49,7 +49,7 @@ export function attackFrame(body,id,move,t,progress=progressAt(move,t)) {
   const {facing,heading,character} = body
   const pose = {pose:id,move,character,moveTick:t,airborne:move.airborne,target:move.target,direction:heading}
   if (move.hover && body.y===0 && body.pose!=='land') pose.airborne = false
-  const arc = move.vanish ? vanishOffset(move,t) : move.airborneFrames || move.riseFrames ? riseOffset(id,move,t) : {x:0,y:0}
+  const arc = move.vanish ? vanishOffset(move,t) : move.airborneFrames || move.riseFrames || move.groundRush ? riseOffset(id,move,t) : {x:0,y:0}
   const x = body.x+facing*approach(pose,progress)
   const y = 0-body.y-arc.y
   const actor = {...pose,x,y,facing,progress}
@@ -57,7 +57,7 @@ export function attackFrame(body,id,move,t,progress=progressAt(move,t)) {
   const attacks = []
   if (move.passive) return {actor,attacks,index:-1}
   if (move.sunShot) {
-    const shot = shotBox(body,id,t-move.startup)
+    const shot = shotBox(body,move.shotId ?? id,t-move.startup)
     if (shot) attacks.push(shot)
     return {actor,attacks,index:shot ? 0 : -1}
   }
@@ -73,11 +73,9 @@ export function attackFrame(body,id,move,t,progress=progressAt(move,t)) {
     return {actor,attacks,index}
   }
   if (move.beam) {
-    const wall = stage.edge+guard-x*facing
-    // Airborne rays finish at the floor or their length limit. The body
-    // boundary is invisible and would truncate a descending ray in midair.
-    const end = move.airborne ? limit : move.beam.full ? wall : Math.min(limit,wall)
-    const strip = beamShape(actor,joints,end)
+    // Measure from the caster, even when a cornered target touches the wall.
+    // The body boundary never truncates the beam. Air shots clip to the floor.
+    const strip = beamShape(actor,joints,limit)
     if (strip) attacks.push(strip)
     return {actor,attacks,index}
   }
@@ -120,7 +118,7 @@ export function movingHurtboxes(actor,move=actor.move,t=actor.moveTick,airStrike
 export function collision(body,id,move,t,defender) {
   // The observed jump-in advantage bounds contact with a standing dummy.
   // A swing higher up can still reach an airborne target.
-  if (move.airborne && !move.beam && !defender && body.toLand>move.hitstun-move.landingRecovery-move.hitRange[0]) return
+  if (move.airborne && !move.beam && !body.foeLift && !defender && body.toLand>move.hitstun-move.landingRecovery-move.hitRange[0]) return
   const {attacks,index} = attackFrame(body,id,move,t)
   const side = Math.sign(body.foe-body.x) || body.facing
   const crossUp = side!==body.facing
@@ -131,7 +129,7 @@ export function collision(body,id,move,t,defender) {
   }
   const target = defender
     ? movingHurtboxes(defender.actor,defender.move,defender.tick,move.airborne)
-    : hurtboxes(body.foe,0,-side)
+    : hurtboxes(body.foe,-(body.foeLift ?? 0),-side)
   if (!attacks.some(a => !!a.rear===crossUp && target.some(b => overlaps(a,b)))) return
   return {index,tick:t,side,crossUp}
 }

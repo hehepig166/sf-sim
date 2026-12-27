@@ -205,3 +205,14 @@ test('parry holds a steady guard and unstocked OD Sun Flare raises a knee and ca
     assert.ok(od.frontAnkle[1] < normal.frontAnkle[1]-30)
   }
 })
+
+test('the target heel descends through contact and medium Sun Rise folds between the kicks',()=>{
+  const move=moves['5MP'].targets['5MP~MK']
+  const heel=t=>sample('5MK',progressAt(move,t),{target:'5MP~MK',move,moveTick:t})
+  assert.ok(heel(10).frontToe[1]<heel(12).frontToe[1])
+  assert.ok(heel(12).frontToe[1]<heel(14).frontToe[1])
+  const at=t=>onTick('236MK',t)
+  assert.equal(at(17).frontToe[0],at(13).frontToe[0])
+  assert.ok(at(25).frontToe[0]<at(17).frontToe[0]-100)
+  assert.ok(at(25).turn<0 && at(35).turn>0)
+})
